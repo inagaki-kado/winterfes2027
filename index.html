@@ -417,7 +417,7 @@ function opSetup() {
   <button class="btn" id="sampleScores">サンプルの点数を全卓に入れる（試験用）</button></div>
   <div id="importMsg"></div>
   <p class="hint">名簿を読み込み直すと、入力済みの点数と倍率は消えます。</p>
-  <p class="hint">「名簿から読み込む」は、スプレッドシート「ウィンターフェス2027戦績」の「名簿」タブ（整理番号／名前／チーム。選手は整理番号の欄が「選手」）から、<b>名前とチームだけ</b>を整理番号で照合して入れ替えます。卓分けと入力済みの点数はそのままです（当日の欠席・交代用）。先に上の欄で卓番号つきの名簿を読み込んでおきます。ネットにつながっている必要があります。</p></div>
+  <p class="hint">「名簿から読み込む」は、スプレッドシート「ウィンターフェス2027戦績」の「名簿」タブ（A整理番号／B名前／Cチーム／D〜H 1〜5回戦の卓番号。選手は整理番号の欄が「選手」）を読みます。<b>卓分けがいまの名簿と同じなら、名前とチームだけ</b>を整理番号で照合して入れ替え、点数はそのままです（当日の欠席・交代用）。<b>卓分けが違えば、名簿をまるごと読み込み直します</b>（入力済みの点数と倍率は消えます）。ネットにつながっている必要があります。</p></div>
   <div class="panel"><h2>設定</h2>
   <div class="row">卓数 <input id="setTables" type="number" value="${S.settings.tables}" style="width:70px">
   　制限時間 <input id="setMin" type="number" value="${S.settings.minutes}" style="width:70px">分
@@ -512,7 +512,7 @@ function firstTodo(r) { for (let t = 1; t <= S.settings.tables; t++) if (!S.scor
 function focusFirst() { const el = document.querySelector('.entry input.pts'); if (el) el.focus(); }
 
 /* ---------- 名簿 ---------- */
-function importRoster(text) {
+function importRoster(text, lineBase) {
   const out = document.getElementById('importMsg');
   const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
   if (!lines.length) { out.innerHTML = '<div class="msg err">名簿を貼ってください。</div>'; return; }
@@ -522,14 +522,14 @@ function importRoster(text) {
   const first = split(lines[0]);
   const hasHead = first.some(h => ['整理番号', '名前', 'チーム', '区分', '1回戦'].includes(h));
   const head = hasHead ? first : ['整理番号', '名前', 'チーム', '1回戦', '2回戦', '3回戦', '4回戦', '5回戦'];
-  const data = hasHead ? lines.slice(1) : lines, off = hasHead ? 2 : 1;   // エラー文の行番号用
+  const data = hasHead ? lines.slice(1) : lines, off = lineBase != null ? lineBase : (hasHead ? 2 : 1);   // エラー文の行番号用
   // 見出しで列を探す。「整理番号」があれば業務管理シート「2027WIN参加者」の形（整理番号なし＝選手、チームが「見学（…）」の行は飛ばす）
   const col = n => head.findIndex(h => h === n);
   const hasNo = col('整理番号') >= 0;
   const ci = { no: col('整理番号'), name: col('名前') >= 0 ? col('名前') : 0, team: col('チーム') >= 0 ? col('チーム') : 1, kind: col('区分'),
     tb: Array.from({ length: ROUNDS }, (_, k) => col((k + 1) + '回戦') >= 0 ? col((k + 1) + '回戦') : 3 + k) };
   const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
-  const tnum = v => { v = (v || '').trim(); const i = CIRC.indexOf(v); return i >= 0 ? i + 1 : Number(v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); };
+  const tnum = v => { v = (v || '').trim(); if (!v) return 0; const i = CIRC.indexOf(v); return i >= 0 ? i + 1 : Number(v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); };
   const teams = [], people = [], errs = [];
   data.forEach((l, i) => {
     const c = split(l);
@@ -562,6 +562,7 @@ function importRoster(text) {
   document.getElementById('importMsg').innerHTML = `<div class="msg ok">${people.length}人（${teams.map(t => esc(t.name)).join('・')}）、${T}卓を読み込みました。${hasNo ? '' : '<br>整理番号の列がないため、QRコードでの書き出しには選手以外に仮の番号を使います。'}</div>`;
 }
 
+const ROSTER_GID = '260866689';   // 戦績シートの「名簿」タブ（URL の #gid=）
 /* スプレッドシート「名簿」タブから名前・チームを入れ替える（当日の欠席・交代用）。卓分けと点数は変えない
    シートは「リンクを知っている全員が閲覧可」以上で共有されている必要がある（gviz のCSV書き出しを読む） */
 function parseCsv(text) {
@@ -580,17 +581,35 @@ function parseCsv(text) {
 async function loadSheetRoster() {
   const out = document.getElementById('importMsg');
   const show = (cls, html) => out.innerHTML = `<div class="msg ${cls}">${html}</div>`;
-  if (!S.people.length) return show('err', '先に上の欄で、卓番号つきの名簿を読み込んでください（「名簿」タブには卓番号がないため）。');
   const u = sheetUrl(); if (!u) return show('err', '戦績スプレッドシートのURLが入っていません。');
   const id = u.match(/\/d\/([^/]+)/)[1];
   let rows;
   try {
-    const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('名簿')}&_=${Date.now()}`, { credentials: 'omit' });
-    const t = await r.text();
-    if (!r.ok || /^\s*</.test(t)) throw new Error('read');
+    // まず「名簿」タブそのものを書き出して読む（gviz は数字と丸数字が混ざった列の丸数字（選手卓）を落とすため）。読めなければ gviz で読む
+    const get = async u => { const r = await fetch(u, { credentials: 'omit' }); const t = await r.text(); if (!r.ok || /^\s*</.test(t)) throw new Error('read'); return t; };
+    let t;
+    try { t = await get(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${ROSTER_GID}&_=${Date.now()}`); }
+    catch (e) { t = await get(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('名簿')}&_=${Date.now()}`); }
     rows = parseCsv(t);
   } catch (e) { return show('err', 'スプレッドシートの「名簿」タブを読めませんでした。ネットにつながっているか、シートが「リンクを知っている全員」に共有されているかを確かめてください。'); }
-  if (rows.length && ['整理番号', '番号'].includes(rows[0][0])) rows.shift();   // 見出し行があれば飛ばす
+  let base = 1;
+  if (rows.length && ['整理番号', '番号'].includes(rows[0][0])) { rows.shift(); base = 2; }   // 見出し行があれば飛ばす
+  // 卓分け（D〜H列＝1〜5回戦）が書いてあるとき：卓分けがいまの名簿と違えば、名簿をまるごと読み込み直す（点数は消える）
+  const hasTables = rows.some(c => c.slice(3, 3 + ROUNDS).some(Boolean));
+  if (hasTables) {
+    const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+    const tnum = v => { v = (v || '').trim(); if (!v) return 0; const i = CIRC.indexOf(v); return i >= 0 ? i + 1 : Number(v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); };
+    const same = S.people.length && rows.filter(c => c[1] && !(c[2] || '').startsWith('見学')).length === S.people.length && rows.every(c => {
+      if (!c[1] || (c[2] || '').startsWith('見学')) return true;
+      const no = (c[0] || '').toUpperCase(), t = S.teams.find(x => x.name === c[2]);
+      const p = no === '選手' ? (t && S.people.find(x => x.player && x.team === t.id)) : S.people.find(x => !x.player && x.no === no);
+      return p && p.tables.every((v, k) => v === tnum(c[3 + k]));
+    });
+    if (!same) {
+      const tsv = ['整理番号\t名前\tチーム\t1回戦\t2回戦\t3回戦\t4回戦\t5回戦'].concat(rows.map(c => [c[0] === '選手' ? '' : c[0], ...c.slice(1, 3 + ROUNDS)].map(x => (x || '').replace(/\t/g, ' ')).join('\t'))).join('\n');
+      return importRoster(tsv, base);
+    }
+  } else if (!S.people.length) return show('err', '「名簿」タブに卓分け（D〜H列）がありません。卓分けを書くか、上の欄で卓番号つきの名簿を読み込んでください。');
   const tByName = n => S.teams.find(t => t.name === n);
   const changes = [], errs = [], seen = new Set();
   rows.forEach((c, i) => {
