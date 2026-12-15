@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter Fes Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<style>
+:root{
+  --navy:#0F3460; --navy-deep:#081a33; --pink:#D4537E; --pink-soft:#F6C1D3; --white:#fff;
+  --warn:#FF5A7A; --shadow:0 0.04em 0.18em rgba(0,0,0,.55);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--navy-deep);color:var(--white);
+  font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+body.hide-cursor{cursor:none}
+
+/* ---------- 背景動画 ---------- */
+#bg{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 30% 20%,#1d4a85 0%,var(--navy) 45%,var(--navy-deep) 100%)}
+.vslot{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
+.vslot.on{opacity:1}
+.vslot .frame{position:absolute;top:50%;left:50%;
+  width:max(100vw,177.78vh);height:max(56.25vw,100vh);
+  transform:translate(-50%,-50%) scale(1.18);pointer-events:none}
+.vslot iframe{width:100%;height:100%;border:0;pointer-events:none}
+/* サクラナイツ公式の動画は、下に焼き込まれたテロップが画面外に出るよう少し拡大して下へずらす */
+.vslot.crop .frame{transform:translate(-50%,-50%) translateY(8%) scale(1.3)}
+
+/* ---------- ブラウン管風の効果（背景動画だけにかける） ---------- */
+.vslot .frame{filter:contrast(1.14) saturate(1.2) brightness(.92) blur(.35px)}
+#crt{position:absolute;inset:0;pointer-events:none;animation:flicker .12s steps(2) infinite}
+#crtNoise{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:.13;mix-blend-mode:screen;transition:opacity .15s}
+#crt.burst #crtNoise{opacity:.85;mix-blend-mode:normal}
+#crtLines{position:absolute;inset:0;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.34) 0px,rgba(0,0,0,.34) 1px,rgba(0,0,0,0) 2px,rgba(0,0,0,0) 4px)}
+#crtRgb{position:absolute;inset:0;mix-blend-mode:overlay;opacity:.18;
+  background:repeating-linear-gradient(90deg,rgba(255,0,0,.6) 0 1px,rgba(0,255,0,.6) 1px 2px,rgba(0,80,255,.6) 2px 3px)}
+#crtRoll{position:absolute;left:0;right:0;height:18vh;top:-20vh;
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.07) 45%,rgba(255,255,255,.12) 50%,rgba(255,255,255,0));
+  animation:roll 7s linear infinite}
+#crtVig{position:absolute;inset:0;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%);
+  box-shadow:inset 0 0 12vh rgba(0,0,0,.6)}
+#crt.burst #crtRoll{animation-duration:.5s}
+@keyframes roll{to{top:110vh}}
+@keyframes flicker{50%{opacity:.965}}
+#shade{position:fixed;inset:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(8,26,51,.55) 0%,rgba(8,26,51,.05) 28%,rgba(8,26,51,.10) 55%,rgba(8,26,51,.78) 100%),
+    radial-gradient(ellipse at 50% 62%,rgba(8,26,51,.45) 0%,rgba(8,26,51,0) 60%);
+  transition:background .8s}
+
+/* ---------- 上部 ---------- */
+#top{position:fixed;top:3.2vh;left:3vw;right:3vw;display:flex;align-items:center;justify-content:space-between;gap:2vw}
+#brand{display:flex;align-items:center;gap:1.4vw}
+#brand .plate{background:rgba(255,255,255,.93);border-radius:1.2vh;padding:1vh 1.4vh;box-shadow:0 .6vh 2vh rgba(0,0,0,.35)}
+#brand img{display:block;height:6.2vh;width:auto}
+#brand .ev{font-family:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;font-weight:400;font-size:3.6vh;letter-spacing:.06em;text-shadow:var(--shadow);line-height:1.25}
+#brand .ev small{display:block;font-weight:400;font-size:2.2vh;letter-spacing:.1em;color:var(--pink-soft)}
+#state{font-family:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;font-weight:400;font-size:2.5vh;letter-spacing:.14em;
+  padding:.8vh 1.6vh;border-radius:99px;background:rgba(15,52,96,.75);border:.25vh solid rgba(255,255,255,.35);text-shadow:none}
+#state.run{background:var(--pink);border-color:transparent}
+
+/* ---------- 残り時間（文字盤） ---------- */
+#dialwrap{position:fixed;left:50%;top:53%;transform:translate(-50%,-50%);
+  width:min(82vh,94vw);height:min(82vh,94vw);pointer-events:none}
+#dial{width:100%;height:100%;overflow:visible;display:block}
+.disc{fill:rgba(6,14,28,.72);stroke:rgba(255,255,255,.16);stroke-width:4}
+.blk{fill:rgba(255,255,255,.09);transition:fill .2s}
+.blk.on{fill:var(--sec)}
+.tk{stroke:rgba(255,255,255,.7);stroke-width:3;stroke-linecap:round}
+.tk.maj{stroke:#fff;stroke-width:7}
+.num{fill:#fff;font:700 40px Montserrat,"Zen Kaku Gothic New",sans-serif;text-anchor:middle;dominant-baseline:central}
+.lbl{fill:#fff;font:400 44px Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;letter-spacing:.3em;text-anchor:middle}
+.unit{fill:rgba(255,255,255,.75);font:400 32px Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;letter-spacing:.08em;text-anchor:middle}
+.ptr{fill:#fff}
+.progbg{fill:none;stroke:rgba(255,255,255,.13);stroke-width:12}
+.prog{fill:none;stroke:var(--pink-soft);stroke-width:12;stroke-linecap:round;transition:stroke .6s}
+.pmark{fill:#fff;stroke:var(--navy-deep);stroke-width:3}
+.seg{fill:rgba(255,255,255,.07)}
+.seg.on{fill:var(--digit);filter:drop-shadow(0 0 8px var(--glow))}
+:root{--sec:#F0679A;--digit:#fff;--glow:rgba(255,255,255,.45)}
+body.p10{--digit:var(--pink-soft);--glow:rgba(246,193,211,.55)}
+body.p5,body.p0{--digit:var(--warn);--glow:rgba(255,90,122,.6)}
+body.p5 #digits{animation:pulse 1s ease-in-out infinite}
+body.p0 #digits{animation:blink 1s steps(2,start) infinite}
+body.p5 .prog,body.p0 .prog{stroke:var(--warn)}
+#digits{transform-box:fill-box;transform-origin:center}
+@keyframes pulse{50%{transform:scale(1.04)}}
+@keyframes blink{to{opacity:.3}}
+#caption{position:fixed;left:3vw;bottom:1.4vh;font-size:1.9vh;font-weight:700;color:rgba(255,255,255,.75);text-shadow:var(--shadow);letter-spacing:.04em;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#caption::before{content:"▶ ";color:var(--pink-soft)}
+#caption:empty{display:none}
+
+/* ---------- 演出 ---------- */
+#fx{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s;
+  background:radial-gradient(ellipse at center,rgba(15,52,96,.88) 0%,rgba(8,26,51,.95) 70%)}
+#fx.show{opacity:1;visibility:visible;transition:opacity .5s}
+#fx .kicker{font-family:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;font-weight:400;font-size:4vh;letter-spacing:.5em;text-indent:.5em;color:var(--pink-soft)}
+#fx .big{font-family:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;font-weight:400;font-size:min(26vh,17vw);line-height:1.05;letter-spacing:.03em;text-shadow:0 .05em .2em rgba(0,0,0,.5);margin:1vh 0 2vh}
+#fx .sub{font-family:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;font-weight:400;font-size:6.4vh;letter-spacing:.14em;text-indent:.14em;padding:1.2vh 4vh;background:var(--pink);border-radius:1vh}
+#fx .stripe{position:absolute;left:-10vw;right:-10vw;height:11vh;background:var(--pink);opacity:.18;transform:rotate(-6deg)}
+#fx .stripe.s1{top:12vh}#fx .stripe.s2{bottom:10vh;background:#fff;opacity:.08}
+#fx.show .kicker{animation:rise .7s .1s both}
+#fx.show .big{animation:pop .9s cubic-bezier(.2,1.4,.4,1) .25s both}
+#fx.show .sub{animation:rise .7s .7s both}
+#fx.show .stripe{animation:slide 1.2s cubic-bezier(.2,.8,.2,1) both}
+#fx.alert .big{color:var(--warn)}
+#fx .big .unitTxt{font-size:.68em;letter-spacing:.05em}
+@keyframes rise{from{opacity:0;transform:translateY(4vh)}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}}
+@keyframes slide{from{transform:rotate(-6deg) translateX(-120vw)}}
+
+/* 桜の花びら */
+#fx{z-index:5}
+#petals{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 1s;z-index:6}
+#petals.on{opacity:1}
+.petal{position:absolute;top:-6vh;width:2.2vh;height:1.7vh;border-radius:100% 0 100% 0;
+  background:linear-gradient(135deg,#ffe3ec,#f39bb8);opacity:.9;animation:fall linear infinite}
+@keyframes fall{
+  0%{transform:translate3d(0,0,0) rotate(0)}
+  50%{transform:translate3d(6vw,55vh,0) rotate(220deg)}
+  100%{transform:translate3d(-3vw,112vh,0) rotate(420deg)}}
+
+/* ---------- 操作パネル ---------- */
+#ctl{position:fixed;top:12vh;right:3vw;display:flex;flex-direction:column;gap:.9vh;transition:opacity .4s;z-index:10}
+body.idle #ctl{opacity:0;pointer-events:none}
+#ctl button{font:700 1.9vh "Zen Kaku Gothic New",sans-serif;color:#fff;background:rgba(15,52,96,.82);
+  border:.2vh solid rgba(255,255,255,.35);border-radius:1vh;padding:1vh 1.6vh;cursor:pointer;text-align:left;min-width:20vh}
+#ctl button:hover{background:var(--pink);border-color:transparent}
+#ctl button kbd{float:right;margin-left:1.4vh;font:700 1.6vh Montserrat,sans-serif;opacity:.7}
+#ctl #bStart{background:var(--pink);border-color:transparent;font-size:2.3vh}
+
+#settings{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,26,51,.72);z-index:20}
+#settings.open{display:flex}
+#settings .card{background:#fff;color:#1a2433;border-radius:1.6vh;padding:3vh 3.4vh;width:min(92vw,820px);max-height:90vh;overflow:auto;box-shadow:0 2vh 6vh rgba(0,0,0,.4)}
+#settings h2{font-size:22px;color:var(--navy);margin-bottom:14px}
+#settings .row{display:grid;grid-template-columns:200px 1fr;gap:10px 16px;align-items:center;margin:10px 0;font-size:15px}
+#settings input[type=number]{width:110px}
+#settings input[type=text],#settings input[type=number],#settings select{font:15px "Zen Kaku Gothic New",sans-serif;padding:6px 8px;border:1px solid #b9c3d1;border-radius:6px}
+#settings input[type=text]{width:100%}
+#settings .msg{display:grid;grid-template-columns:90px 1fr 1fr;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+#settings .note{font-size:13px;color:#5b6676;line-height:1.6;margin-top:8px}
+#settings .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+#settings .btns button{font:700 15px "Zen Kaku Gothic New",sans-serif;padding:8px 18px;border-radius:8px;border:0;cursor:pointer;background:#e7ebf1;color:#1a2433}
+#settings .btns .primary{background:var(--navy);color:#fff}
+#toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);background:rgba(15,52,96,.92);padding:1vh 2vh;border-radius:1vh;font-size:1.8vh;font-weight:700;opacity:0;transition:opacity .4s;z-index:30}
+#toast.show{opacity:1}
+
+/* ===== 2026-12-08 見直し：名札・順位発表と色と形をそろえる（Impactとブラウン管風の効果は稲垣の指定なので残す） ===== */
+:root{--navy:#303377;--navy-deep:#14162e;--pink:#C84B75;--pink-soft:#EF92AE;--warn:#e02454;--sec:#EF92AE}
+body.p10{--glow:rgba(239,146,174,.55)} body.p5,body.p0{--glow:rgba(224,36,84,.6)}
+#bg{background:radial-gradient(ellipse at 30% 20%,#303377 0%,#1c1f4a 48%,var(--navy-deep) 100%)}
+#shade{background:
+    linear-gradient(180deg,rgba(20,22,46,.55) 0%,rgba(20,22,46,.05) 28%,rgba(20,22,46,.10) 55%,rgba(20,22,46,.78) 100%),
+    radial-gradient(ellipse at 50% 62%,rgba(20,22,46,.45) 0%,rgba(20,22,46,0) 60%)}
+/* ロゴの台：角丸と影をやめ、左端に桜色の帯 */
+#brand .plate{border-radius:0;background:#fff;border-left:.6vh solid var(--pink-soft);box-shadow:none}
+/* 状態の表示：カプセル形をやめて四角に */
+#state{border-radius:0;background:rgba(20,22,46,.8);border:1px solid rgba(255,255,255,.38)}
+#state.run{background:var(--pink);border-color:var(--pink)}
+/* 文字盤 */
+.disc{fill:rgba(20,22,46,.72)}
+.prog{stroke-linecap:butt}
+/* 左下の動画の説明：▶をやめて左端の桜色の帯 */
+#caption{border-left:3px solid var(--pink-soft);padding-left:1.2vh}
+#caption::before{content:none}
+/* 時間の区切りの演出：斜めの帯と跳ねる動きをやめる */
+#fx{background:radial-gradient(ellipse at center,rgba(48,51,119,.9) 0%,rgba(20,22,46,.96) 72%)}
+#fx .stripe{display:none}
+#fx .sub{border-radius:0}
+#fx.show .big{animation:pop .6s cubic-bezier(.2,.9,.2,1) .2s both}
+/* 花吹雪：葉っぱ形をやめて、順位発表と同じ細い紙吹雪 */
+.petal{border-radius:0;background:var(--pink-soft)}
+/* 操作ボタン・設定・お知らせ */
+#ctl button{border-radius:2px;background:rgba(20,22,46,.88)}
+#ctl #bStart,#ctl button:hover{background:var(--pink)}
+#settings{background:rgba(20,22,46,.75)}
+#settings .card{border-radius:2px;border-top:6px solid var(--navy)}
+#settings input[type=text],#settings input[type=number],#settings select,#settings .btns button{border-radius:2px}
+#toast{border-radius:0;background:rgba(20,22,46,.95);border-left:4px solid var(--pink-soft)}
+
+/* ===== 2026-12-08 見直し2：Impactをやめ、ブラウン管風の効果は切り替えの瞬間だけにする（稲垣の了承） ===== */
+html,body{font-family:"Noto Sans JP","Zen Kaku Gothic New",sans-serif}
+#brand .ev,#brand .ev small,#state,#fx .kicker,#fx .big,#fx .sub,#caption,#toast,#ctl button,#ctl button kbd{font-family:"Barlow Condensed","Noto Sans JP",sans-serif}
+#brand .ev{font-weight:700;font-size:4vh;letter-spacing:.08em}
+#brand .ev small{font-weight:600;font-size:1.9vh;letter-spacing:.16em}
+#state{font-weight:700;font-size:2.6vh;letter-spacing:.18em}
+.lbl{font:700 44px "Barlow Condensed",sans-serif;letter-spacing:.28em}
+.unit{font:700 32px "Barlow Condensed",sans-serif;letter-spacing:.16em}
+#fx .kicker{font-weight:700;font-size:3.8vh;letter-spacing:.45em;text-indent:.45em}
+#fx .big{font-weight:800;font-size:min(25vh,18vw);letter-spacing:.04em;text-shadow:none}
+#fx .sub{font-weight:700;font-size:5.2vh;letter-spacing:.2em;text-indent:.2em}
+#ctl button{font-weight:700;letter-spacing:.06em}
+/* 数字の光（にじみ）をやめる */
+.seg.on{filter:none}
+/* ブラウン管風の効果：ちらつき・光の帯・色の縦縞・ぼかしは止め、走査線はごく薄く。砂嵐は動画の切り替えの瞬間だけ */
+.vslot .frame{filter:contrast(1.06) saturate(1.05) brightness(.9)}
+#crt{animation:none}
+#crtRoll,#crtRgb{display:none}
+#crtLines{opacity:.35}
+#crtNoise{opacity:0}
+#crt.burst #crtNoise{opacity:.82}
+
+/* ===== 2026-12-08 見直し3 ===== */
+/* 明るい動画の上でも読めるよう、左下の説明に紺の下地 */
+#caption{background:rgba(20,22,46,.78);padding:.45vh 1.4vh;text-shadow:none;color:rgba(255,255,255,.9)}
+/* 読み込む書体を2つに絞ったので、残っていた指定も Noto Sans JP / Barlow Condensed に */
+#settings input[type=text],#settings input[type=number],#settings select,#settings .btns button{font-family:"Noto Sans JP",sans-serif}
+.num{font-family:"Barlow Condensed","Noto Sans JP",sans-serif}
+</style>
+</head>
+<body>
+<div id="bg">
+  <div class="vslot" id="slot0"><div class="frame"><div id="yt0"></div></div></div>
+  <div class="vslot" id="slot1"><div class="frame"><div id="yt1"></div></div></div>
+  <div id="crt"><canvas id="crtNoise" width="240" height="135"></canvas><div id="crtRgb"></div><div id="crtLines"></div><div id="crtRoll"></div><div id="crtVig"></div></div>
+</div>
+<div id="shade"></div>
+<div id="petals"></div>
+
+<div id="top">
+  <div id="brand">
+    <div class="plate"><img src="logo.png" alt="KADOKAWA SAKURA KNIGHTS"></div>
+    <div class="ev"><span id="evTitle">SPONSOR LEAGUE</span><small id="evSub">2026-27 SEASON</small></div>
+  </div>
+  <div id="state">STANDBY</div>
+</div>
+
+<div id="dialwrap"><svg id="dial" viewBox="0 0 1000 1000" role="img" aria-label="Time left"></svg></div>
+<div id="caption"></div>
+
+<div id="fx">
+  <div class="stripe s1"></div><div class="stripe s2"></div>
+  <div class="kicker" id="fxK">TIME CHECK</div>
+  <div class="big" id="fxB">25 MIN LEFT</div>
+  <div class="sub" id="fxS">SECOND HALF</div>
+</div>
+
+<div id="ctl">
+  <button id="bStart">▶ START<kbd>Space</kbd></button>
+  <button id="bMinus">−1 MIN<kbd>←</kbd></button>
+  <button id="bPlus">+1 MIN<kbd>→</kbd></button>
+  <button id="bNext">NEXT VIDEO<kbd>N</kbd></button>
+  <button id="bFull">FULL SCREEN<kbd>F</kbd></button>
+  <button id="bReset">RESET<kbd>R</kbd></button>
+  <button id="bSet">SETTINGS<kbd>S</kbd></button>
+</div>
+
+<div id="settings">
+  <div class="card">
+    <h2>タイマーの設定</h2>
+    <div class="row"><label for="sTitle">画面左上の大会名</label><input type="text" id="sTitle"></div>
+    <div class="row"><label for="sSub">その下の小さい文字</label><input type="text" id="sSub"></div>
+    <div class="row"><label for="sMin">対局時間（分）</label><input type="number" id="sMin" min="1" max="180"></div>
+    <div class="row"><label for="sSwitch">止めている間の動画の切り替え（秒）</label><input type="number" id="sSwitch" min="15" max="600"></div>
+    <div class="row"><label>流す動画</label>
+      <div><label><input type="checkbox" id="sSK"> サクラナイツ公式（控室・感想戦など）</label><br>
+           <label><input type="checkbox" id="sML"> Mリーグ公式のハイライト</label></div></div>
+    <div class="row"><label>残り3分30秒の演出</label>
+      <div><label><input type="checkbox" id="sKokushi"> 「国士無双LOVE」（岡田紗佳 MV）を最後まで流す</label>
+        <div style="font-size:13px;color:#5b6676;margin-top:4px">ONのときは途中で切り替えず、残り0分で終わる。OFFにすると控室などの動画の1本として、ほかと同じく1分で切り替わる</div></div></div>
+    <div class="row"><label for="sSpeed">リハーサル用の早送り</label>
+      <select id="sSpeed"><option value="1">しない（本番）</option><option value="10">10倍速</option><option value="60">60倍速（1分＝1秒）</option></select></div>
+    <div style="margin-top:14px;font-weight:700;color:var(--navy)">演出の文言（大きい文字／下の帯）</div>
+    <div class="msg"><span>残り25分</span><input type="text" id="m25a"><input type="text" id="m25b"></div>
+    <div class="msg"><span>残り10分</span><input type="text" id="m10a"><input type="text" id="m10b"></div>
+    <div class="msg"><span>残り5分</span><input type="text" id="m5a"><input type="text" id="m5b"></div>
+    <div class="msg"><span>0分</span><input type="text" id="m0a"><input type="text" id="m0b"></div>
+    <p class="note">・設定はこのパソコンのブラウザに保存されます。<br>・音は出ません（動画はすべて消音で再生）。<br>・再生できない動画（埋め込み禁止・削除など）は自動で飛ばします。</p>
+    <div class="btns"><button id="sCancel">閉じる</button><button class="primary" id="sSave">保存してリセット</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="videos.js"></script>
+<script>
+(() => {
+"use strict";
+// ================= 設定 =================
+const DEFAULTS = {
+  title: "WINTER FES 2027", sub: "2026-27 SEASON", minutes: 45, switchSec: 60,
+  useSK: true, useML: true, kokushi: true, speed: 1,
+  msg: {
+    25: ["25 MIN LEFT", "KEEP PUSHING"],
+    10: ["10 MIN LEFT", "FINAL STRETCH"],
+    5:  ["5 MIN LEFT", "ALMOST TIME"],
+    0:  ["TIME UP", "THIS HAND IS THE LAST"]
+  }
+};
+const KEY = "sk-winterfes-timer-v1";
+// ウィンターフェス：winterfes.html の投影画面に埋め込んだとき（?embed=1）は、
+// 残り時間・開始・停止・回戦を winterfes.html の操作画面（localStorage）に合わせて動かす
+const EMBED = new URLSearchParams(location.search).get("embed") === "1";
+const WF_KEY = "wf2027_state_v1";
+let wfCache = null, wfAt = 0;
+function wfState(){
+  const now = Date.now();
+  if (now - wfAt > 200){ wfAt = now; try { wfCache = JSON.parse(localStorage.getItem(WF_KEY)) || null; } catch(e){ wfCache = null; } }
+  return wfCache;
+}
+let cfg = loadCfg();
+function loadCfg(){
+  let c = JSON.parse(JSON.stringify(DEFAULTS));
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { Object.assign(c, s); c.msg = Object.assign({}, DEFAULTS.msg, s.msg || {}); } } catch(e){}
+  const q = new URLSearchParams(location.search);
+  if (q.get("test")) c.speed = Number(q.get("test")) || 60;
+  return c;
+}
+function saveCfg(){ try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch(e){} }
+
+// ================= タイマー =================
+const $ = (id) => document.getElementById(id);
+const stateEl = $("state");
+
+// ---- 文字盤（SVG）を作る ----
+const NS = "http://www.w3.org/2000/svg", C = 500;
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || $("dial")).appendChild(e); return e; }
+// 目盛りは反時計回り（0が真上、5が左上へ進む）
+const pt = (r, deg) => [C - r * Math.sin(deg * Math.PI / 180), C - r * Math.cos(deg * Math.PI / 180)];
+function sector(r1, r2, a1, a2){
+  const [x1, y1] = pt(r2, a1), [x2, y2] = pt(r2, a2), [x3, y3] = pt(r1, a2), [x4, y4] = pt(r1, a1);
+  return `M${x1},${y1} A${r2},${r2} 0 0 0 ${x2},${y2} L${x3},${y3} A${r1},${r1} 0 0 1 ${x4},${y4} Z`;
+}
+const blocks = [], segs = [], PR = 388;
+let progEl, progC, pmarks;
+(function buildDial(){
+  el("circle", { cx: C, cy: C, r: 492, class: "disc" });
+  // 外周：60個のブロック（1分で一周。残り秒数ぶん点灯）
+  for (let i = 0; i < 60; i++) blocks.push(el("path", { d: sector(418, 474, i * 6 + 0.9, (i + 1) * 6 - 0.9), class: "blk" }));
+  // 内側：対局時間全体の残り（白い点＝25・10・5分）
+  el("circle", { cx: C, cy: C, r: PR, class: "progbg" });
+  progC = 2 * Math.PI * PR;
+  progEl = el("circle", { cx: C, cy: C, r: PR, class: "prog", "stroke-dasharray": progC, transform: `translate(${2 * C},0) scale(-1,1) rotate(-90 ${C} ${C})` });
+  pmarks = el("g", {});
+  // ラベル
+  const lb = el("text", { x: C, y: 318, class: "lbl" }); lb.textContent = "TIME LEFT";
+  // 7セグメントの数字（MM:SS）
+  const g = el("g", { id: "digits" });
+  const W = 100, T = 17, h = T / 2, gp = 3.5;
+  const H = (x1, x2, y) => `${x1},${y} ${x1 + h},${y - h} ${x2 - h},${y - h} ${x2},${y} ${x2 - h},${y + h} ${x1 + h},${y + h}`;
+  const V = (x, y1, y2) => `${x},${y1} ${x + h},${y1 + h} ${x + h},${y2 - h} ${x},${y2} ${x - h},${y2 - h} ${x - h},${y1 + h}`;
+  const L = h, R = W - h, TOP = h, MID = 90, BOT = 180 - h;
+  const SEG = { a: H(L + gp, R - gp, TOP), b: V(R, TOP + gp, MID - gp), c: V(R, MID + gp, BOT - gp),
+                d: H(L + gp, R - gp, BOT), e: V(L, MID + gp, BOT - gp), f: V(L, TOP + gp, MID - gp), g: H(L + gp, R - gp, MID) };
+  const xs = [0, 120, 300, 420], scale = 1.16, totalW = 520 * scale;
+  const ox = C - totalW / 2, oy = 404;
+  const holder = el("g", { transform: `translate(${ox},${oy}) scale(${scale}) skewX(-7)` }, g);
+  xs.forEach((x0) => {
+    const d = {};
+    for (const k in SEG) d[k] = el("polygon", { points: SEG[k], class: "seg", transform: `translate(${x0},0)` }, holder);
+    segs.push(d);
+  });
+  // コロン
+  [58, 122].forEach(y => el("rect", { x: 238 - 9, y: y - 9, width: 18, height: 18, class: "seg on", transform: `rotate(45 238 ${y})` }, holder));
+  // MIN / SEC
+  const u1 = el("text", { x: ox + 110 * scale, y: oy - 18, class: "unit" }, g); u1.textContent = "MIN";
+  const u2 = el("text", { x: ox + 410 * scale, y: oy - 18, class: "unit" }, g); u2.textContent = "SEC";
+})();
+const DIG = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
+function setDigits(str){
+  str.replace(":", "").split("").forEach((ch, i) => {
+    const on = DIG[ch] || "";
+    for (const k in segs[i]) segs[i][k].classList.toggle("on", on.includes(k));
+  });
+}
+let total, remainMs, running = false, lastTs = 0, fired = {};
+const MARKS = [25, 10, 5, 0];
+const KOKUSHI_AT = 210000;   // 残り3分30秒で「国士無双LOVE」を流す
+// 目盛りが一周した（残り時間が 49:00、48:00…になった）ことを見分けるための番号
+const lapOf = (ms) => Math.floor((Math.ceil(ms / 1000) - 1) / 60);
+let lastLap = 0;
+
+function reset(){
+  total = cfg.minutes * 60000; remainMs = total; running = false; fired = {};
+  MARKS.forEach(m => { if (m * 60000 >= total && m !== 0) fired[m] = true; });
+  fired.k = total <= KOKUSHI_AT; lastLap = lapOf(remainMs);
+  if (typeof endSpecial === "function") endSpecial(true);
+  $("evTitle").textContent = cfg.title; $("evSub").textContent = cfg.sub;
+  hideFx(true); setPetals(false); drawTicks(); render();
+}
+function fmt(ms){
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+function render(){
+  setDigits(fmt(remainMs));
+  const s = Math.ceil(remainMs / 1000), lit = s <= 0 ? 0 : ((s - 1) % 60) + 1;
+  if (lit !== render.lastLit){ blocks.forEach((b, i) => b.classList.toggle("on", i < lit)); render.lastLit = lit; }
+  progEl.setAttribute("stroke-dashoffset", (progC * (1 - remainMs / total)).toFixed(2));
+  const min = remainMs / 60000, b = document.body.classList;
+  b.toggle("p25", min <= 25 && min > 10);
+  b.toggle("p10", min <= 10 && min > 5);
+  b.toggle("p5",  min <= 5 && remainMs > 0);
+  b.toggle("p0",  remainMs <= 0);
+  stateEl.textContent = remainMs <= 0 ? "TIME UP" : running ? "PLAYING" : (remainMs === total ? "STANDBY" : "PAUSE");
+  stateEl.classList.toggle("run", running);
+  $("bStart").firstChild.textContent = running ? "⏸ PAUSE" : "▶ START";
+}
+function drawTicks(){
+  while (pmarks.firstChild) pmarks.firstChild.remove();
+  [25, 10, 5].forEach(m => {
+    if (m * 60000 >= total) return;
+    const [x, y] = pt(PR, 360 * m * 60000 / total);
+    el("circle", { cx: x, cy: y, r: 11, class: "pmark" }, pmarks);
+  });
+}
+// 時間を進める。画面の描き替え（requestAnimationFrame）に加えて、0.25秒ごとのタイマーからも呼ぶので、
+// ブラウザが裏に隠れたり最小化されたりしても残り時間・演出・動画の切り替えは止まらない
+let wfPrevRun = false, wfRound = null;
+function syncWF(){
+  const s = wfState(); if (!s || !s.timer) return false;
+  const t = s.timer, mins = (s.settings && s.settings.minutes) || cfg.minutes;
+  if (mins * 60000 !== total && !t.running){ cfg.minutes = mins; total = mins * 60000; drawTicks(); }
+  if (t.round !== wfRound){ wfRound = t.round; $("evSub").textContent = "ROUND " + t.round; }
+  const r = t.running ? Math.max(0, t.endAt - Date.now()) : t.remainMs;
+  if (r > total){ total = r; drawTicks(); }
+  if (r > remainMs + 1500){
+    // 時間を戻した・リセットした：その時間帯の演出をもう一度出せるようにする
+    MARKS.forEach(m => { if (r > m * 60000) fired[m] = (m * 60000 >= total && m !== 0); });
+    if (r > KOKUSHI_AT){ fired.k = false; if (special){ endSpecial(); swap(); } }
+    if (r > 0 && document.body.classList.contains("p0")) { hideFx(); setPetals(false); }
+    lastLap = lapOf(r);
+  }
+  remainMs = r;
+  const run = !!t.running && r > 0;
+  if (run !== wfPrevRun){
+    wfPrevRun = run; running = run; lastLap = lapOf(remainMs);
+    if (running) clearTimeout(switchTimer); else scheduleSwitch();
+    toast(running ? "START" : (r > 0 ? "PAUSED" : "TIME UP"));
+  }
+  return true;
+}
+function step(ts){
+  if (EMBED){
+    const was = remainMs;
+    if (syncWF() && running){
+      let hit = null;
+      for (const m of MARKS){ if (!fired[m] && remainMs <= m * 60000){ fired[m] = true; hit = m; } }
+      if (hit !== null) showFx(hit);
+      if (cfg.kokushi && !fired.k && remainMs <= KOKUSHI_AT && remainMs > 0){ fired.k = true; playKokushi(); }
+      const lap = lapOf(remainMs);
+      if (lap !== lastLap){ lastLap = lap; if (!special) swap(); }
+    } else if (!running && was > 0 && remainMs <= 0){
+      // 0になった瞬間（操作画面側では動いたまま0で止まる）
+      for (const m of MARKS){ if (!fired[m] && remainMs <= m * 60000){ fired[m] = true; } }
+      showFx(0);
+    }
+    render(); lastTs = ts; return;
+  }
+  if (running){
+    const dt = Math.max(0, ts - lastTs) * cfg.speed;
+    remainMs = Math.max(0, remainMs - dt);
+    let hit = null;   // 同時に複数の区切りを越えたときは、いちばん新しい演出だけ出す
+    for (const m of MARKS){
+      if (!fired[m] && remainMs <= m * 60000){ fired[m] = true; hit = m; }
+    }
+    if (hit !== null) showFx(hit);
+    // 残り3分30秒：国士無双LOVE（設定でONのとき）
+    if (cfg.kokushi && !fired.k && remainMs <= KOKUSHI_AT && remainMs > 0){ fired.k = true; playKokushi(); }
+    // 目盛りが一周したら動画を切り替える（国士無双LOVEの再生中は切り替えない）
+    const lap = lapOf(remainMs);
+    if (lap !== lastLap){ lastLap = lap; if (!special) swap(); }
+    if (remainMs <= 0){ running = false; scheduleSwitch(); }
+    render();
+  }
+  lastTs = ts;
+}
+function loop(){ step(performance.now()); requestAnimationFrame(loop); }
+setInterval(() => step(performance.now()), 250);
+function toggle(){
+  if (remainMs <= 0) return;
+  running = !running; lastLap = lapOf(remainMs);
+  // 動いている間は目盛りの一周で切り替え、止めている間は一定の秒数ごとに切り替える
+  if (running) clearTimeout(switchTimer); else scheduleSwitch();
+  render();
+  toast(running ? "START" : "PAUSED");
+}
+function adjust(min){
+  remainMs = Math.min(Math.max(0, remainMs + min * 60000), 180 * 60000);
+  if (remainMs > total){ total = remainMs; drawTicks(); }
+  lastLap = lapOf(remainMs);
+  // 戻した場合は、その時間帯の演出をもう一度出せるようにする
+  MARKS.forEach(m => { if (remainMs > m * 60000) fired[m] = (m * 60000 >= total && m !== 0); });
+  if (remainMs > KOKUSHI_AT){ fired.k = false; if (special){ endSpecial(); swap(); } }
+  if (remainMs > 0 && document.body.classList.contains("p0")) { hideFx(); setPetals(false); }
+  render(); toast((min > 0 ? "+" : "−") + Math.abs(min) + " MIN");
+}
+
+// ================= 演出 =================
+let fxTimer = null;
+function showFx(m){
+  const [big, sub] = cfg.msg[m] || ["", ""];
+  $("fxK").textContent = m === 0 ? "TIME UP" : "TIME CHECK";
+  // 「25 MIN LEFT」は数字を大きく、「MIN LEFT」を一回り小さく
+  const fb = $("fxB"), mm = String(big).match(/^(\d+)\s+(.+)$/);
+  fb.textContent = "";
+  if (mm){
+    const n = document.createElement("span"); n.textContent = mm[1];
+    const u = document.createElement("span"); u.className = "unitTxt"; u.textContent = mm[2];
+    fb.append(n, " ", u);
+  } else { fb.textContent = big; }
+  $("fxS").textContent = sub;
+  const fx = $("fx");
+  fx.classList.remove("show"); void fx.offsetWidth;
+  fx.classList.toggle("alert", m <= 5);
+  fx.classList.add("show");
+  setPetals(true);
+  clearTimeout(fxTimer);
+  if (m !== 0){
+    fxTimer = setTimeout(() => { hideFx(); setPetals(false); }, 7000);
+  }
+}
+function hideFx(){ clearTimeout(fxTimer); $("fx").classList.remove("show"); }
+function setPetals(on){ $("petals").classList.toggle("on", on); }
+(function makePetals(){
+  const box = $("petals");
+  for (let i = 0; i < 46; i++){
+    const p = document.createElement("span"); p.className = "petal";
+    const s = 0.6 + Math.random() * 0.9;
+    p.style.left = (Math.random() * 104 - 2) + "vw";
+    p.style.transform = `scale(${s})`;
+    p.style.width = (1.8 * s) + "vh"; p.style.height = (0.7 * s) + "vh";   // 細い紙吹雪（2026-12-08）
+    p.style.animationDuration = (6 + Math.random() * 7) + "s";
+    p.style.animationDelay = (-Math.random() * 12) + "s";
+    p.style.opacity = (0.55 + Math.random() * 0.4).toFixed(2);
+    box.appendChild(p);
+  }
+})();
+
+// ================= 背景動画 =================
+const ALL = (window.SK_VIDEOS || []).map(v => ({ id: v[0], type: v[1], cap: v[2], start: (typeof v[3] === "number" ? v[3] : null), key: v[0] + "@" + (v[3] ?? "") }));
+const bad = new Set();
+// 試合動画（ML）と控室など（SK）を交互に流す。種類ごとにシャッフルした順番待ちの列を持つ
+const queues = { SK: [], ML: [] };
+let recent = [], lastType = "SK";
+// 国士無双LOVE（岡田紗佳 Official MV、3分31秒）。設定ONなら残り3分30秒に最後まで流す。OFFなら控室などの1本として混ぜる
+const KOKUSHI_ID = "ogFQXxeLu38";
+const KOKUSHI_SP = { id: KOKUSHI_ID, type: "MV", cap: "Sayaka Okada — Kokushi Musou LOVE (Official Music Video)", start: 0, key: KOKUSHI_ID + "@sp", special: true };
+const KOKUSHI_SK = { id: KOKUSHI_ID, type: "SK", cap: "Sayaka Okada — Kokushi Musou LOVE (Official Music Video)", start: null, key: KOKUSHI_ID + "@" };
+let special = false;
+const END_SCREEN = 20;   // 動画の最後の何秒を流さないか（YouTubeの終了画面が重なる部分）
+function pool(type){
+  const list = ALL.filter(v => v.type === type && !bad.has(v.id));
+  if (type === "SK" && !cfg.kokushi && !bad.has(KOKUSHI_ID)) list.push(KOKUSHI_SK);
+  return list;
+}
+function takeFrom(type){
+  if (!queues[type].length){
+    const p = pool(type); if (!p.length) return null;
+    for (let i = p.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    // 直前に流したものが続けて出ないよう、最近の分は後ろへ回す
+    const avoid = new Set(recent.slice(-Math.min(10, Math.floor(p.length / 2))));
+    p.sort((a, b) => (avoid.has(a.key) ? 1 : 0) - (avoid.has(b.key) ? 1 : 0));
+    queues[type] = p;
+  }
+  while (queues[type].length){
+    const v = queues[type].shift();
+    if (!bad.has(v.id)) return v;
+  }
+  return null;
+}
+function nextVideo(){
+  const on = { SK: cfg.useSK, ML: cfg.useML };
+  const want = lastType === "SK" ? "ML" : "SK";
+  const order = [want, want === "SK" ? "ML" : "SK"].filter(t => on[t]);
+  for (const t of order){
+    const v = takeFrom(t);
+    if (v){ lastType = t; recent.push(v.key); if (recent.length > 40) recent.shift(); return v; }
+  }
+  return null;
+}
+
+const slots = [
+  { el: $("slot0"), host: "yt0", player: null, ready: false, video: null, state: "idle", seeked: false },
+  { el: $("slot1"), host: "yt1", player: null, ready: false, video: null, state: "idle", seeked: false }
+];
+let active = -1, switchTimer = null, apiOk = false;
+
+window.onYouTubeIframeAPIReady = () => {
+  apiOk = true;
+  slots.forEach((s, i) => {
+    s.player = new YT.Player(s.host, {
+      width: "100%", height: "100%",
+      playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, modestbranding: 1,
+                    rel: 0, playsinline: 1, mute: 1, cc_load_policy: 0, origin: location.origin !== "null" ? location.origin : undefined },
+      events: {
+        onReady: () => { s.ready = true; s.player.mute(); if (slots.every(x => x.ready)) startVideos(); },
+        onStateChange: (e) => onState(s, e),
+        onError: (e) => onErr(s, e)
+      }
+    });
+  });
+};
+function loadInto(s){
+  const v = nextVideo(); if (!v) return;
+  s.video = v; s.state = "loading"; s.seeked = false; s.stale = false;
+  s.el.classList.toggle("crop", v.type === "SK");
+  s.player.mute();
+  s.player.loadVideoById({ videoId: v.id, startSeconds: 0 });
+}
+// YouTubeの字幕（自動字幕を含む）を消す。動画に焼き込まれたテロップは消せない
+function hideCaptions(p){
+  try { p.setOption("captions", "track", {}); } catch(e){}
+  try { p.unloadModule("captions"); } catch(e){}
+  try { p.unloadModule("cc"); } catch(e){}
+}
+function onState(s, e){
+  if (!s.video) return;
+  if (e.data === YT.PlayerState.PLAYING) hideCaptions(s.player);
+  if (e.data === YT.PlayerState.PLAYING && !s.seeked){
+    s.seeked = true;
+    const d = s.player.getDuration() || 0;
+    let start;
+    if (s.video.start !== null){
+      // 開始位置の指定がある動画（試合動画の和了場面、国士無双LOVE）はそこから
+      start = s.video.start;
+    } else {
+      // それ以外（控室など）は、最後の20秒（YouTubeの終了画面が出る部分）を除いた中のランダムな1分
+      const skipIntro = s.video.type === "ML" ? 25 : 0;
+      const span = d - END_SCREEN - 60 - skipIntro;
+      start = span > 0 ? skipIntro + Math.random() * span : 0;
+    }
+    s.startAt = start;
+    s.player.seekTo(start, true);
+    if (slots.indexOf(s) !== active){ s.player.pauseVideo(); }
+    s.state = "ready";
+  }
+  if (e.data === YT.PlayerState.ENDED){
+    // 国士無双LOVEが終わったら、通常の切り替えに戻る
+    if (s.video.special && slots.indexOf(s) === active){ endSpecial(); swap(); return; }
+    s.player.seekTo(s.startAt || 0, true); s.player.playVideo();
+  }
+}
+function onErr(s, e){
+  if (s.video && s.video.special){ endSpecial(); }
+  if (s.video) bad.add(s.video.id);
+  s.state = "error";
+  const i = slots.indexOf(s);
+  if (i === active){ swap(true); } else { setTimeout(() => loadInto(s), 300); }
+}
+function startVideos(){
+  active = 0; loadInto(slots[0]);
+  slots[0].el.classList.add("on");
+  setCaption(slots[0].video);
+  setTimeout(() => loadInto(slots[1]), 4000);
+  scheduleSwitch();
+}
+function scheduleSwitch(){
+  clearTimeout(switchTimer);
+  // タイマーが動いている間は目盛りの一周で切り替えるので、時間での切り替えはしない
+  if (running || special) return;
+  switchTimer = setTimeout(swap, cfg.switchSec * 1000);
+}
+// 残り3分30秒：国士無双LOVEを最初から最後まで流す（この間は切り替えない）
+function playKokushi(){
+  if (!apiOk || active < 0 || bad.has(KOKUSHI_ID)) return;
+  special = true; clearTimeout(switchTimer);
+  const cur = slots[active], nx = slots[1 - active];
+  nx.video = KOKUSHI_SP; nx.state = "loading"; nx.seeked = false;
+  nx.el.classList.remove("crop");
+  nx.player.mute();
+  nx.player.loadVideoById({ videoId: KOKUSHI_ID, startSeconds: 0 });
+  burst(900);
+  nx.el.classList.add("on"); cur.el.classList.remove("on");
+  active = 1 - active; setCaption(KOKUSHI_SP);
+  cur.stale = true;
+  setTimeout(() => { if (slots.indexOf(cur) !== active && cur.stale){ cur.player.pauseVideo(); loadInto(cur); } }, 2200);
+}
+function endSpecial(silent){
+  if (!special) return;
+  special = false;
+  if (!silent) scheduleSwitch();
+}
+function swap(){
+  // 時間が来たら、再生中の動画の途中でも必ず切り替える（次の準備が間に合っていなければ、その場で読み込んで切り替える）
+  const cur = slots[active], nx = slots[1 - active];
+  // さっきまで流していた動画（まだ次の動画を読み込む前）や国士無双LOVEが残っていたら、新しい動画を読み込む
+  if (nx.stale || (nx.video && nx.video.special) || (nx.state !== "ready" && nx.state !== "loading")){ loadInto(nx); }
+  nx.player.playVideo();
+  burst();
+  nx.el.classList.add("on"); cur.el.classList.remove("on");
+  active = 1 - active; setCaption(nx.video);
+  cur.stale = true;
+  setTimeout(() => { if (slots.indexOf(cur) !== active && cur.stale){ cur.player.pauseVideo(); loadInto(cur); } }, 2200);
+  scheduleSwitch();
+}
+function setCaption(v){ $("caption").textContent = v ? v.cap : ""; }
+
+// ---- ブラウン管風のノイズ（砂嵐）。動画の切り替え時は一瞬強くする ----
+const nz = $("crtNoise"), nctx = nz.getContext("2d"), nimg = nctx.createImageData(nz.width, nz.height);
+let nzLast = 0;
+function noise(ts){
+  if (ts - nzLast > 45){
+    const d = nimg.data;
+    for (let i = 0; i < d.length; i += 4){ const v = Math.random() * 255 | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    nctx.putImageData(nimg, 0, 0); nzLast = ts;
+  }
+  requestAnimationFrame(noise);
+}
+requestAnimationFrame(noise);
+let burstT;
+function burst(ms = 450){ const c = $("crt"); c.classList.add("burst"); clearTimeout(burstT); burstT = setTimeout(() => c.classList.remove("burst"), ms); }
+// 表示中の動画が止まっていたら再生し直す（3秒ごとに確認）
+setInterval(() => {
+  if (!apiOk || active < 0) return;
+  const s = slots[active];
+  try {
+    const st = s.player.getPlayerState();
+    if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.CUED) { s.player.mute(); s.player.playVideo(); }
+    hideCaptions(s.player);
+  } catch(e){}
+}, 3000);
+function nextNow(){ if (apiOk && active >= 0){ endSpecial(true); swap(); toast("NEXT VIDEO"); } }
+
+// YouTubeの読み込み（ネットにつながっていないときは背景だけで動く）
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+tag.onerror = () => toast("VIDEOS UNAVAILABLE (CHECK INTERNET) — TIMER STILL WORKS");
+document.head.appendChild(tag);
+setTimeout(() => { if (!apiOk) toast("VIDEOS UNAVAILABLE (CHECK INTERNET) — TIMER STILL WORKS"); }, 10000);
+
+// ================= 操作 =================
+function toggleFull(){
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen();
+}
+function openSettings(){
+  $("sTitle").value = cfg.title; $("sSub").value = cfg.sub; $("sMin").value = cfg.minutes;
+  $("sSwitch").value = cfg.switchSec; $("sSK").checked = cfg.useSK; $("sML").checked = cfg.useML; $("sKokushi").checked = cfg.kokushi;
+  $("sSpeed").value = String(cfg.speed);
+  [25, 10, 5, 0].forEach(m => { $("m" + m + "a").value = cfg.msg[m][0]; $("m" + m + "b").value = cfg.msg[m][1]; });
+  $("settings").classList.add("open");
+}
+function closeSettings(){ $("settings").classList.remove("open"); }
+$("sSave").onclick = () => {
+  cfg.title = $("sTitle").value.trim() || DEFAULTS.title; cfg.sub = $("sSub").value.trim();
+  cfg.minutes = Math.min(180, Math.max(1, Number($("sMin").value) || 50));
+  cfg.switchSec = Math.min(600, Math.max(15, Number($("sSwitch").value) || 60));
+  cfg.useSK = $("sSK").checked; cfg.useML = $("sML").checked; cfg.kokushi = $("sKokushi").checked;
+  if (!cfg.useSK && !cfg.useML){ cfg.useSK = true; }
+  cfg.speed = Number($("sSpeed").value) || 1;
+  [25, 10, 5, 0].forEach(m => { cfg.msg[m] = [$("m" + m + "a").value, $("m" + m + "b").value]; });
+  saveCfg(); queues.SK = []; queues.ML = []; closeSettings(); reset(); scheduleSwitch(); toast("SETTINGS SAVED");
+};
+$("sCancel").onclick = closeSettings;
+$("bStart").onclick = toggle;
+$("bMinus").onclick = () => adjust(-1);
+$("bPlus").onclick = () => adjust(1);
+$("bNext").onclick = nextNow;
+$("bFull").onclick = toggleFull;
+$("bReset").onclick = () => { if (confirm("Reset the timer?")) { reset(); toast("RESET"); } };
+$("bSet").onclick = openSettings;
+if (EMBED){
+  // 埋め込み時は、開始・停止・時間の調整を winterfes.html の操作画面で行うので、ボタンとキー操作を出さない
+  const st = document.createElement("style");
+  st.textContent = "#ctl{display:none!important} body{cursor:none}";
+  document.head.appendChild(st);
+}
+document.addEventListener("keydown", (e) => {
+  if (EMBED) return;
+  if ($("settings").classList.contains("open")) { if (e.key === "Escape") closeSettings(); return; }
+  if (e.code === "Space"){ e.preventDefault(); toggle(); }
+  else if (e.key === "ArrowLeft") adjust(-1);
+  else if (e.key === "ArrowRight") adjust(1);
+  else if (e.key === "f" || e.key === "F") toggleFull();
+  else if (e.key === "n" || e.key === "N") nextNow();
+  else if (e.key === "s" || e.key === "S") openSettings();
+  else if (e.key === "r" || e.key === "R") { if (confirm("Reset the timer?")) reset(); }
+  else if (e.key === "Escape") { hideFx(); }
+});
+// マウスを3秒動かさないと操作ボタンとカーソルを隠す
+let idleT;
+function wake(){ document.body.classList.remove("idle", "hide-cursor"); clearTimeout(idleT);
+  idleT = setTimeout(() => document.body.classList.add("idle", "hide-cursor"), 3000); }
+document.addEventListener("mousemove", wake); wake();
+
+let toastT;
+function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1800); }
+
+// 確認用：コンソールから __timer.jump(25.1) のように残り時間を指定できる
+window.__timer = { jump(min){ remainMs = Math.max(0, min * 60000); render(); }, fx(m){ showFx(m); },
+  now(){ const s = slots[active]; if (!s || !s.player) return null; return { cap: s.video && s.video.cap, start: s.startAt, t: s.player.getCurrentTime(), d: s.player.getDuration() }; } };
+
+reset();
+if (cfg.speed !== 1) toast("REHEARSAL MODE: x" + cfg.speed);
+lastTs = performance.now(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

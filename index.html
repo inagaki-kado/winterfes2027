@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サクラナイツウィンターフェス2027 成績管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #14162e; --navy2: #303377; --sakura: #EF92AE; --sakura-deep: #C84B75;
+  --bg: #fdf6f8; --panel: #fff; --line: rgba(20,35,63,.16); --text: #14233f; --muted: #56617a;
+  --plus: #1a56b8; --minus: #c2294f; --ok: #1d7a46; --warn: #b26a00;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font-family: "Noto Sans JP", system-ui, sans-serif; }
+.num { font-family: "Barlow Condensed", "Noto Sans JP", sans-serif; font-variant-numeric: tabular-nums; }
+button { font: inherit; cursor: pointer; }
+input, select, textarea { font: inherit; color: inherit; }
+.pos { color: var(--plus); } .neg { color: var(--minus); }
+
+/* ===== 操作画面 ===== */
+.op header { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 16px; padding: 10px 20px; }
+.op header img { height: 34px; background: #fff; padding: 3px 6px; }
+.op header h1 { font-size: 18px; margin: 0; font-weight: 900; }
+.op header .save { margin-left: auto; font-size: 13px; opacity: .85; }
+.tabs { display: flex; gap: 2px; background: var(--navy2); padding: 0 20px; }
+.tabs button { background: transparent; color: #fff; border: 0; padding: 10px 18px; font-weight: 700; border-bottom: 4px solid transparent; }
+.tabs button.on { border-bottom-color: var(--sakura); background: rgba(255,255,255,.08); }
+main { padding: 20px; max-width: 1280px; margin: 0 auto; }
+.panel { background: var(--panel); border: 1px solid var(--line); padding: 16px 18px; margin-bottom: 16px; }
+.panel h2 { margin: 0 0 12px; font-size: 17px; border-left: 5px solid var(--sakura-deep); padding-left: 8px; }
+.hint { color: var(--muted); font-size: 13px; margin: 6px 0; }
+.btn { border: 1px solid var(--navy2); background: #fff; color: var(--navy2); padding: 7px 14px; font-weight: 700; }
+.btn.primary { background: var(--navy2); color: #fff; }
+.btn.pink { background: var(--sakura-deep); border-color: var(--sakura-deep); color: #fff; }
+.btn.danger { border-color: var(--minus); color: var(--minus); }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+.rounds button { min-width: 84px; padding: 10px 0; border: 1px solid var(--navy2); background: #fff; color: var(--navy2); font-weight: 900; }
+.rounds button.on { background: var(--navy2); color: #fff; }
+.rounds button small { display: block; font-weight: 400; font-size: 11px; }
+.tables { display: grid; grid-template-columns: repeat(15, 1fr); gap: 5px; margin-top: 12px; }
+.tables button { padding: 8px 0; border: 1px solid var(--line); background: #fff; font-weight: 700; }
+.tables button.done { background: #e3f3ea; border-color: var(--ok); color: var(--ok); }
+.tables button.on { outline: 3px solid var(--sakura-deep); outline-offset: 1px; }
+.tables button.player::after { content: "★"; font-size: 10px; color: var(--sakura-deep); margin-left: 2px; }
+
+.entry { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.entry th, .entry td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; }
+.entry th { font-size: 13px; color: var(--muted); font-weight: 700; }
+.entry td.name { font-size: 20px; font-weight: 700; }
+.entry input.pts { width: 150px; font-size: 26px; padding: 4px 8px; text-align: right; border: 2px solid var(--line); }
+.entry input.pts:focus { border-color: var(--sakura-deep); outline: none; }
+.entry select { font-size: 16px; padding: 4px; }
+.entry .res { font-size: 22px; font-weight: 700; text-align: right; }
+.badge { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 700; color: #fff; margin-right: 6px; vertical-align: middle; }
+.star { color: var(--sakura-deep); font-size: 14px; margin-left: 6px; }
+.sumline { margin-top: 10px; font-size: 18px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.sumline b.ng { color: var(--minus); } .sumline b.ok { color: var(--ok); }
+.msg { padding: 8px 12px; margin-top: 10px; font-weight: 700; }
+.msg.err { background: #fde8ee; color: var(--minus); }
+.msg.ok { background: #e3f3ea; color: var(--ok); }
+.entry td.name .lbl { display: inline-block; width: 3.8em; text-align: center; font-size: 12px; font-weight: 700; border: 2px solid #111; padding: 0; margin-right: 10px; line-height: 1.5; vertical-align: 2px; }
+.entry td.name .no { font-size: 11px; color: #777; margin-left: 6px; font-weight: 400; }
+.qrmodal { position: fixed; inset: 0; background: #fff; z-index: 50; overflow: auto; padding: 20px 28px; }
+.qrmodal h2 { margin: 0 0 6px; font-size: 20px; }
+.qrgrid { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 14px; }
+.qrbox { text-align: center; } .qrbox b { display: block; font-size: 26px; margin-bottom: 6px; font-family: "Barlow Condensed", sans-serif; }
+.qrbox img { width: 360px; height: 360px; image-rendering: pixelated; border: 1px solid #ddd; }
+.qrbox small { display: block; font-size: 12px; color: #666; margin-top: 4px; }
+
+.grid5 { border-collapse: collapse; }
+.grid5 th, .grid5 td { border: 1px solid var(--line); padding: 4px 6px; text-align: center; font-size: 13px; min-width: 34px; }
+.grid5 td.done { background: #e3f3ea; color: var(--ok); }
+.grid5 td.todo { background: #fff7e6; color: var(--warn); }
+
+.mult { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.mult .card { border: 1px solid var(--line); padding: 12px; border-top: 6px solid; }
+.mult input { width: 100%; font-size: 30px; padding: 4px 8px; text-align: right; }
+.mult .big { font-size: 30px; font-weight: 700; }
+
+.views { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.views button { padding: 16px 6px; border: 1px solid var(--navy2); background: #fff; font-weight: 700; color: var(--navy2); }
+.views button.on { background: var(--sakura-deep); border-color: var(--sakura-deep); color: #fff; }
+.timerctl .clock { font-size: 54px; font-weight: 700; min-width: 170px; }
+
+textarea { width: 100%; min-height: 160px; font-family: Consolas, monospace; font-size: 13px; }
+table.list { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.list th, table.list td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+table.list td.r { text-align: right; }
+
+/* ===== 投影画面 ===== */
+body.disp { overflow: hidden; background: linear-gradient(160deg, #fff 0%, #fdf0f4 60%, #f7dde6 100%); }
+.stage { height: 100vh; display: flex; flex-direction: column; padding: 3vh 3.5vw 2.5vh; gap: 2vh; }
+.stage header { display: flex; align-items: flex-end; justify-content: space-between; }
+.stage .eyebrow { color: var(--sakura-deep); font-weight: 700; letter-spacing: .2em; font-size: 1.8vh; }
+.stage h1 { margin: 0; font-weight: 900; font-size: 5vh; line-height: 1.15; }
+.stage header img { height: 7vh; }
+.stage .multbanner { margin: 1.2vh 0 .4vh; padding: 1vh 2vw; background: var(--navy); color: #fff; font-size: 3.6vh; font-weight: 900; text-align: center; letter-spacing: .05em; }
+.stage .multbanner b { color: #ffd84d; font-size: 6vh; margin-left: .3em; }
+.stage .foot { margin-top: auto; display: flex; justify-content: space-between; color: var(--muted); font-size: 1.8vh; border-top: 1px solid var(--line); padding-top: 1vh; }
+
+.teamboard { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 1.6vh; }
+.tcard { display: grid; grid-template-columns: 12vh 1fr auto; align-items: center; background: rgba(255,255,255,.92); border-left: 1.4vh solid; padding: 0 3vw 0 2vw; box-shadow: 0 2px 12px rgba(20,35,63,.08); }
+.tcard .rank { font-size: 9vh; font-weight: 700; line-height: 1; }
+.tcard .tname { font-size: 5.4vh; font-weight: 900; }
+.tcard .tsub { font-size: 2.2vh; color: var(--muted); margin-top: .5vh; }
+.tcard .ttotal { font-size: 9vh; font-weight: 700; text-align: right; line-height: 1; }
+.tcard .tneed { font-size: 2.4vh; text-align: right; color: var(--muted); margin-top: .6vh; }
+.tcard .tneed b { color: var(--sakura-deep); }
+.tcard.first { background: linear-gradient(90deg, #fff8e1, #fff); }
+
+.indiv { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 3vw; align-content: start; }
+/* 下から発表（スポンサーリーグと同じ）：隠れている行は「？？？」、次に出す行は光る、出した行はめくれる */
+.tcard.hidden .tname, .tcard.hidden .tsub, .tcard.hidden .ttotal, .tcard.hidden .tneed { visibility: hidden; }
+.tcard.hidden { background: rgba(255,255,255,.6); position: relative; border-left-color: #c9ced8 !important; }
+.irow2.hidden { border-left-color: #c9ced8 !important; }
+.tcard .mask, .irow2 .mask { display: none; }
+.tcard.hidden .mask { display: block; position: absolute; left: calc(12vh + 3vw); top: 50%; transform: translateY(-50%); font-size: 6vh; font-weight: 900; color: #b9bfcc; letter-spacing: .2em; }
+.tcard.next, .irow2.next { outline: .4vh solid var(--sakura); }
+.tcard.next .mask, .irow2.next .mask { color: var(--sakura-deep); animation: blink 1.1s ease-in-out infinite; }
+.tcard.just, .irow2.just { animation: flipIn .55s cubic-bezier(.2,.8,.2,1) both; }   /* both：まとめて出すとき、順番が来るまで隠しておく */
+@keyframes blink { 50% { opacity: .35; } }
+@keyframes flipIn { 0% { transform: translateX(-4%) scaleY(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.ivp { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.itrack { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.icols, .irow2 { display: grid; grid-template-columns: 9vw minmax(0, 1fr) 13vw repeat(5, 6.6vw); align-items: center; gap: 0 1vw; padding: 0 1.5vw; }
+.icols { font-size: 1.8vh; color: var(--muted); font-weight: 700; padding-bottom: .6vh; border-bottom: 2px solid var(--navy); }
+.icols .r, .irow2 .r { text-align: right; }
+.irow2 { box-sizing: border-box; height: var(--rowh, 10vh); border-bottom: 1px solid var(--line); background: rgba(255,255,255,.9); position: relative; }
+.irow2 .ir { font-size: calc(var(--rowh, 10vh) * .5); font-weight: 700; } .irow2 .ir small { font-size: .45em; margin-left: .1em; }
+.irow2 .in { display: flex; align-items: center; min-width: 0; font-size: calc(var(--rowh, 10vh) * .38); font-weight: 900; white-space: nowrap; overflow: hidden; }
+.irow2 .in .tl { flex: none; display: inline-block; width: 3.8em; text-align: center; font-size: .42em; font-weight: 700; border: .25vh solid; margin-right: .8vw; line-height: 1.5; }
+.irow2 .in .nm { overflow: hidden; text-overflow: ellipsis; }
+.irow2 .it { font-size: calc(var(--rowh, 10vh) * .44); font-weight: 700; text-align: right; }
+.irow2 .rd { font-size: calc(var(--rowh, 10vh) * .24); text-align: right; color: #444; }
+.irow2.hidden .in, .irow2.hidden .it, .irow2.hidden .rd { visibility: hidden; }
+.irow2.hidden { background: rgba(255,255,255,.55); }
+.irow2.hidden .mask { display: block; position: absolute; left: calc(9vw + 2.5vw); top: 50%; transform: translateY(-50%); font-size: calc(var(--rowh, 10vh) * .4); font-weight: 900; color: #b9bfcc; letter-spacing: .2em; }
+.irow2.r1:not(.hidden) { background: linear-gradient(90deg, #fff3c4, #fff); } .irow2.r2:not(.hidden) { background: linear-gradient(90deg, #eef0f4, #fff); } .irow2.r3:not(.hidden) { background: linear-gradient(90deg, #f7e6d8, #fff); }
+.spot { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(20,22,46,.62); }
+.spot .card { background: #fff; border-top: 2vh solid var(--c, #d4a017); padding: 5vh 6vw; text-align: center; min-width: 56vw; box-shadow: 0 2vh 6vh rgba(0,0,0,.3); animation: pop .5s cubic-bezier(.2,1.4,.3,1); }
+@keyframes pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.spot .place { font-size: 6vh; font-weight: 900; color: var(--c, #d4a017); letter-spacing: .1em; }
+.spot .ctl { display: inline-block; margin-top: 3vh; font-size: 2.6vh; font-weight: 700; border: .3vh solid; padding: 0 1.2vw; }
+.spot .cnm { font-size: 10vh; font-weight: 900; margin-top: 1vh; line-height: 1.2; }
+.spot .ctt { font-size: 9vh; font-weight: 700; margin-top: 1vh; }
+.spot .crd { display: flex; justify-content: center; gap: 2.5vw; margin-top: 2vh; font-size: 3vh; } .spot .crd span { display: block; font-size: 1.8vh; color: var(--muted); }
+.petal { position: fixed; top: -5vh; width: 14px; height: 10px; background: var(--sakura); border-radius: 80% 0 80% 0; opacity: .85; z-index: 9; pointer-events: none; animation: fall linear forwards; }
+@keyframes fall { to { transform: translate(var(--dx), 112vh) rotate(var(--rot)); } }
+.irow { display: grid; grid-template-columns: 7vh 1fr 13vh; align-items: center; border-bottom: 1px solid var(--line); height: 6.4vh; }
+.irow .ir { font-size: 4vh; font-weight: 700; }
+.irow .in { font-size: 3.2vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.irow .in .tsm { font-size: 1.8vh; color: var(--muted); font-weight: 400; margin-left: .8vw; }
+.irow .ip { font-size: 4.2vh; font-weight: 700; text-align: right; }
+
+.idle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; }
+.idle img { height: 62vh; max-width: 90vw; object-fit: contain; }
+.idle .t { font-size: 7vh; font-weight: 900; }
+.idle .s { font-size: 4.2vh; color: var(--muted); font-weight: 700; letter-spacing: .06em; }
+
+.tm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tm .lbl { font-size: 5vh; font-weight: 900; color: var(--navy2); }
+.tm .clock { font-size: 34vh; font-weight: 700; line-height: 1; color: var(--navy); }
+.tm .clock.last { color: var(--sakura-deep); }
+.tm .note { font-size: 4.4vh; font-weight: 900; color: var(--sakura-deep); min-height: 6vh; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   サクラナイツウィンターフェス2027 成績管理（試作）
+   - 操作画面：このファイルをそのまま開く（オクタゴンのスタッフが入力）
+   - 投影画面：操作画面の「投影」タブから別ウィンドウで開き、プロジェクターへ
+   - データはこのPCのブラウザ（localStorage）に保存。CSVとバックアップも書き出せる
+   ========================================================= */
+const KEY = 'wf2027_state_v1';
+const ROUNDS = 5;
+const UMA = [50, 10, -10, -30];          // Mリーグルール（30,000点返し、オカ込み）
+const SEATS = ['東', '南', '西', '北'];
+const TEAM_COLORS = ['#C84B75', '#303377', '#b8860b', '#1f7a7a'];
+const IS_DISPLAY = new URLSearchParams(location.search).get('view') === 'display';
+
+/* ---------- 状態 ---------- */
+function blankState() {
+  return {
+    settings: { tables: 15, minutes: 45, playersInIndiv: true, eventName: 'サクラナイツウィンターフェス2027' },
+    teams: [], people: [], scores: {}, mult: {},
+    display: { view: 'idle', page: 0 },
+    timer: { round: 1, endAt: null, remainMs: 45 * 60000, running: false },
+    savedAt: null,
+  };
+}
+let S = load();
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.teams) return Object.assign(blankState(), s); } catch (e) {}
+  return blankState();
+}
+function save() { S.savedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); }
+window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } });
+
+/* ---------- 計算 ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const r1 = x => Math.round(x * 10) / 10;
+const fmtP = (x, sign = true) => x == null ? '－' : (x < 0 ? '▲' + Math.abs(r1(x)).toFixed(1) : (sign && x > 0 ? '+' : '') + r1(x).toFixed(1));
+const cls = x => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
+const person = id => S.people.find(p => p.id === id);
+const team = id => S.teams.find(t => t.id === id);
+const teamColor = id => (team(id) || {}).color || '#888';
+const skey = (r, t) => r + '-' + t;
+
+/* 卓の4人。成績用紙（make_seiseki.py）と同じ並び：選手が先、あとは整理番号順 */
+function membersAt(r, t) { return S.people.filter(p => p.tables[r - 1] === t).sort((a, b) => (b.player - a.player) || String(a.no || '').localeCompare(String(b.no || ''))); }
+
+/* 1卓の着順とP。同点は順位点を分ける（例：1位と2位が同点なら2人とも (50+10)/2=+30）。供託は上家取り（素点に含めて入力）
+   2026-12-15 稲垣：スポンサーリーグと同じく「順位点は分け」に変更（以前は起家に近い席が上位） */
+function rankTable(rows) {
+  const order = rows.map((x, i) => ({ ...x, i })).sort((a, b) => b.pts - a.pts);
+  const out = {};
+  let k = 0;
+  while (k < order.length) {
+    let j = k; while (j + 1 < order.length && order[j + 1].pts === order[k].pts) j++;
+    const uma = UMA.slice(k, j + 1).reduce((a, b) => a + b, 0) / (j - k + 1);
+    for (let m = k; m <= j; m++) out[order[m].pid] = { rank: k + 1, tie: j > k, p: (order[m].pts - 30000) / 1000 + uma };
+    k = j + 1;
+  }
+  return out;
+}
+
+function compute() {
+  const per = {}; // pid -> [P or null] x5
+  S.people.forEach(p => per[p.id] = Array(ROUNDS).fill(null));
+  for (const k in S.scores) {
+    const [r] = k.split('-').map(Number);
+    const res = rankTable(S.scores[k].rows);
+    for (const pid in res) if (per[pid]) per[pid][r - 1] = res[pid].p;
+  }
+  const people = S.people.map(p => ({ ...p, rp: per[p.id], total: per[p.id].reduce((a, b) => a + (b || 0), 0) }));
+  const teams = S.teams.map(t => {
+    const ms = people.filter(p => p.team === t.id);
+    const rs = Array.from({ length: ROUNDS }, (_, i) => ms.reduce((a, p) => a + (p.rp[i] || 0), 0));
+    const m = S.mult.all;   // 5回戦の倍率は全チーム一律（2026-12-15 稲垣）
+    const mult = (m === undefined || m === null || m === '') ? null : Number(m);
+    const base = rs.slice(0, 4).reduce((a, b) => a + b, 0);
+    const r5 = rs[4] * (mult ?? 1);
+    return { ...t, rs, base, mult, r5, total: base + r5 };
+  });
+  return { people, teams };
+}
+function roundDone(r) { let n = 0; for (let t = 1; t <= S.settings.tables; t++) if (S.scores[skey(r, t)]) n++; return n; }
+function rankList(list, key) {
+  const s = [...list].sort((a, b) => b[key] - a[key]);
+  let prev = null, rank = 0;
+  s.forEach((x, i) => { if (prev === null || r1(x[key]) !== r1(prev)) rank = i + 1; x.rank = rank; prev = x[key]; });
+  return s;
+}
+function lastRoundEntered() { for (let r = ROUNDS; r >= 1; r--) if (roundDone(r) > 0) return r; return 0; }
+
+/* ---------- 操作画面 ---------- */
+let tab = 'input', curR = 1, curT = 1, flash = null;
+
+function render() { IS_DISPLAY ? renderDisplay() : renderOp(); }
+
+function renderOp() {
+  const tabs = [['input', '成績入力'], ['status', '入力状況'], ['mult', '5回戦の倍率'], ['proj', '投影・タイマー'], ['standing', '順位（確認用）'], ['setup', '名簿・設定']];
+  const saved = S.savedAt ? new Date(S.savedAt).toLocaleTimeString('ja-JP') + ' に保存済み' : '未保存';
+  document.getElementById('app').innerHTML = `
+  <div class="op">
+    <header><img src="logo_yoko.png" alt=""><h1>${esc(S.settings.eventName)}　成績管理</h1><span class="save">${saved}</span></header>
+    <nav class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</nav>
+    <main>${S.people.length === 0 && tab !== 'setup' ? `<div class="panel"><h2>名簿がまだありません</h2><p class="hint">「名簿・設定」タブで名簿を読み込むか、試作用のサンプル名簿を入れてください。</p></div>` : ({ input: opInput, status: opStatus, mult: opMult, proj: opProj, standing: opStanding, setup: opSetup }[tab])()}</main>
+  </div>`;
+  bindOp();
+}
+
+function opInput() {
+  const ms = membersAt(curR, curT);
+  const sc = S.scores[skey(curR, curT)];
+  const hasPlayer = t => membersAt(curR, t).some(p => p.player);
+  const rows = ms.map(p => {
+    const v = sc ? sc.rows.find(x => x.pid === p.id) : null;
+    return `<tr data-pid="${p.id}">
+      <td class="name">${p.player ? '<span class="lbl">選手</span>' : `<span class="lbl" style="border-color:${teamColor(p.team)};color:${teamColor(p.team)}">${esc((team(p.team) || {}).name)}</span>`}${esc(p.name)}${p.player ? '' : `<small class="no">${esc(p.no || '')}</small>`}</td>
+      <td><input class="pts num" inputmode="numeric" value="${v ? v.pts : ''}" placeholder="例 32400"></td>
+      <td class="res num"></td></tr>`;
+  }).join('');
+  return `
+  <div class="panel">
+    <h2>1. 回戦と卓を選ぶ</h2>
+    <div class="row rounds">${Array.from({ length: ROUNDS }, (_, i) => i + 1).map(r => `<button class="${r === curR ? 'on' : ''}" data-r="${r}">${r}回戦<small>${roundDone(r)}/${S.settings.tables}卓</small></button>`).join('')}</div>
+    <div class="tables">${Array.from({ length: S.settings.tables }, (_, i) => i + 1).map(t => `<button class="${S.scores[skey(curR, t)] ? 'done' : ''} ${t === curT ? 'on' : ''} ${hasPlayer(t) ? 'player' : ''}" data-t="${t}">${t}</button>`).join('')}</div>
+    <p class="hint">緑＝入力済み　★＝選手のいる卓</p>
+  </div>
+  <div class="panel">
+    <h2>2. ${curR}回戦　${curT}卓の点数を入れる ${sc ? '<span style="color:var(--ok);font-size:14px">（入力済み・直すときは上書き）</span>' : ''}</h2>
+    ${ms.length !== 4 ? `<div class="msg err">この卓の名簿が${ms.length}人です（4人のはず）。名簿を確かめてください。</div>` : `
+    <table class="entry"><thead><tr><th>名前</th><th>終局時の点数</th><th style="text-align:right">着順・P</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="sumline">合計 <b id="sum" class="num">0</b> / 100,000点 <span id="chk"></span></div>
+    <div id="err"></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" id="saveTable" style="font-size:18px;padding:10px 30px">保存して次の卓へ</button>
+    ${sc ? '<button class="btn danger" id="delTable">この卓の入力を取り消す</button>' : ''}</div>
+    <p class="hint">点数は用紙のとおり100点単位で入れます（マイナスは「-5200」）。Enterで次の欄へ進みます。</p>`}
+    ${flash ? `<div class="msg ${flash.type}">${esc(flash.text)}</div>` : ''}
+  </div>`;
+}
+
+function readEntry() {
+  const rows = [...document.querySelectorAll('.entry tbody tr')].map(tr => ({
+    pid: tr.dataset.pid,
+    raw: tr.querySelector('.pts').value.replace(/[,，\s]/g, '').replace(/[－ー−▲]/g, '-').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)),
+  }));
+  const errs = [];
+  rows.forEach(x => { x.pts = x.raw === '' || x.raw === '-' ? null : Number(x.raw); });
+  const filled = rows.every(x => x.pts !== null && !isNaN(x.pts));
+  if (rows.some(x => x.raw !== '' && isNaN(Number(x.raw)))) errs.push('数字以外が入っています。');
+  if (rows.some(x => x.pts !== null && !isNaN(x.pts) && x.pts % 100 !== 0)) errs.push('100点単位になっていない点数があります。');
+  const sum = rows.reduce((a, x) => a + (isNaN(x.pts) || x.pts === null ? 0 : x.pts), 0);
+  if (filled && sum !== 100000) errs.push(`合計が${(sum - 100000 > 0 ? '+' : '') + (sum - 100000).toLocaleString()}点ずれています。`);
+  return { rows, filled, sum, errs };
+}
+function updateEntry() {
+  const e = readEntry();
+  const sumEl = document.getElementById('sum'); if (!sumEl) return e;
+  sumEl.textContent = e.sum.toLocaleString();
+  sumEl.className = 'num ' + (e.filled && e.sum === 100000 ? 'ok' : 'ng');
+  document.getElementById('chk').textContent = e.filled ? (e.sum === 100000 ? '✓ 合っています' : '') : '（未入力の欄があります）';
+  const ok = e.filled && e.errs.length === 0;
+  const res = ok ? rankTable(e.rows) : null;
+  document.querySelectorAll('.entry tbody tr').forEach(tr => {
+    const r = res && res[tr.dataset.pid];
+    const td = tr.querySelector('.res');
+    td.innerHTML = r ? `${r.rank}着${r.tie ? '（同点）' : ''}　<span class="${cls(r.p)}">${fmtP(r.p)}</span>` : '';
+  });
+  document.getElementById('err').innerHTML = e.errs.map(x => `<div class="msg err">${esc(x)}</div>`).join('');
+  document.getElementById('saveTable').disabled = !ok;
+  return e;
+}
+
+function opStatus() {
+  const T = S.settings.tables;
+  let h = `<table class="grid5"><tr><th></th>${Array.from({ length: T }, (_, i) => `<th>${i + 1}卓</th>`).join('')}<th>入力</th></tr>`;
+  for (let r = 1; r <= ROUNDS; r++) {
+    h += `<tr><th>${r}回戦</th>`;
+    for (let t = 1; t <= T; t++) h += S.scores[skey(r, t)] ? '<td class="done">済</td>' : `<td class="${roundDone(r) > 0 ? 'todo' : ''}">－</td>`;
+    h += `<td><b>${roundDone(r)}</b>/${T}</td></tr>`;
+  }
+  h += '</table>';
+  return `<div class="panel"><h2>入力状況</h2>${h}<p class="hint">黄色＝その回戦で入力が始まっているのに、まだ入っていない卓。</p></div>`;
+}
+
+function opMult() {
+  const { teams } = compute();
+  const r4 = roundDone(4) === S.settings.tables;
+  return `<div class="panel"><h2>5回戦の倍率（全チーム一律。チーム得点だけにかかり、個人のPは変わらない）</h2>
+  <p class="hint">決まった倍率を1つ入れます。4チームすべてに同じ倍率がかかります。小数も入れられます。空欄のあいだは1倍で計算し、投影画面に「倍率未定」と出ます。</p>
+  <div class="row" style="align-items:center;margin:10px 0 14px">5回戦の倍率　×<input class="num multin" value="${S.mult.all ?? ''}" placeholder="例 2" inputmode="decimal" style="width:140px;font-size:30px;padding:4px 8px;text-align:right"></div>
+  ${r4 ? '' : '<div class="msg err">4回戦の入力がまだ終わっていません（入力は先にしても大丈夫です）。</div>'}
+  <div class="mult">${teams.map(t => `<div class="card" style="border-top-color:${t.color}">
+    <div style="font-weight:900;font-size:18px">${esc(t.name)}</div>
+    <div class="hint">4回戦までの合計</div><div class="big num ${cls(t.base)}">${fmtP(t.base)}</div>
+    <div class="hint" style="margin-top:8px">5回戦のチームP（倍率込み）</div><div class="big num ${cls(t.r5)}">${roundDone(5) ? fmtP(t.r5) : '－'}</div>
+  </div>`).join('')}</div>
+  <div id="multWarn"></div></div>`;
+}
+
+function opProj() {
+  const views = [['idle', '待機（ロゴ）'], ['timer', 'タイマー'], ['team', 'チーム順位'], ['mid', '中間発表（倍率）'], ['indiv', '個人順位']];
+  const remain = timerRemain();
+  return `<div class="panel"><h2>投影画面</h2>
+    <div class="row"><button class="btn pink" id="openDisp">投影画面を別ウィンドウで開く</button>
+    <span class="hint">開いたウィンドウをプロジェクター側の画面へ動かし、F11で全画面にします。</span></div>
+    <p class="hint" style="margin-top:14px">いま投影する画面：</p>
+    <div class="views">${views.map(([k, l]) => `<button class="${S.display.view === k ? 'on' : ''}" data-view="${k}">${l}</button>`).join('')}</div>
+    ${S.display.view === 'team' || S.display.view === 'indiv' ? `<div class="row" style="margin-top:10px;align-items:center"><button class="btn" id="rvPrev">◀ 戻す</button><button class="btn primary" id="rvNext" style="font-size:18px;padding:8px 26px">${revealLabel()}</button><button class="btn" id="rvReset">最初から</button><b>${revealStatus()}</b></div>
+    <p class="hint">下の順位から1つずつ出します（スポンサーリーグと同じ）。${S.display.view === 'team' ? '1位はカードで大きく出ます。' : `下位は1画面（${IND_VISIBLE}人）ずつまとめて、上位${IND_ONE}人は1人ずつ出します。3位から上はカードで大きく出ます。`}投影画面をクリック、または → ／スペースでも進みます（← で戻す）。</p>` : ''}
+  </div>
+  <div class="panel timerctl"><h2>タイマー（東南戦${S.settings.minutes}分）</h2>
+    <div class="row">
+      <select id="tmRound">${Array.from({ length: ROUNDS }, (_, i) => `<option value="${i + 1}" ${S.timer.round === i + 1 ? 'selected' : ''}>${i + 1}回戦</option>`).join('')}</select>
+      <span class="clock num" id="opClock">${fmtClock(remain)}</span>
+      <button class="btn primary" id="tmStart">${S.timer.running ? '一時停止' : 'スタート'}</button>
+      <button class="btn" id="tmMinus">−1分</button><button class="btn" id="tmPlus">＋1分</button>
+      <button class="btn danger" id="tmReset">${S.settings.minutes}分に戻す</button>
+    </div>
+    <p class="hint">投影画面はスポンサーリーグと同じタイマー（背景に動画、残り3分30秒で「国士無双LOVE」）です。0になると「TIME UP／THIS HAND IS THE LAST」と出ます（${S.settings.minutes}分を過ぎたら、その時の局が終わったらゲーム終了）。スタートすると投影画面は自動でタイマーに切り替わります。</p>
+    <div class="row"><a class="btn" href="timer.html" target="_blank">タイマーの設定を開く（流す動画・演出の文言）</a><span class="hint">開いた画面でSキーを押して設定し、保存したら閉じてください（その画面のタイマーは本番には使いません）。</span></div>
+  </div>`;
+}
+
+function opStanding() {
+  const { people, teams } = compute();
+  const tr = rankList(teams, 'total');
+  const pr = rankList(people.filter(p => S.settings.playersInIndiv || !p.player), 'total');
+  return `<div class="panel"><h2>チーム順位</h2><table class="list"><tr><th>順位</th><th>チーム</th>${[1, 2, 3, 4].map(r => `<th class="r">${r}回戦</th>`).join('')}<th class="r">5回戦（素点P）</th><th class="r">倍率</th><th class="r">5回戦（倍率込み）</th><th class="r">合計</th></tr>
+  ${tr.map(t => `<tr><td>${t.rank}</td><td><span class="badge" style="background:${t.color}">${esc(t.name)}</span></td>${t.rs.slice(0, 4).map(x => `<td class="r num ${cls(x)}">${fmtP(x)}</td>`).join('')}<td class="r num ${cls(t.rs[4])}">${fmtP(t.rs[4])}</td><td class="r">${t.mult ?? '未定'}</td><td class="r num ${cls(t.r5)}">${fmtP(t.r5)}</td><td class="r num ${cls(t.total)}"><b>${fmtP(t.total)}</b></td></tr>`).join('')}</table></div>
+  <div class="panel"><h2>個人順位（${S.settings.playersInIndiv ? '選手を含む' : '選手を除く'}）</h2><table class="list"><tr><th>順位</th><th>名前</th><th>チーム</th>${[1, 2, 3, 4, 5].map(r => `<th class="r">${r}回戦</th>`).join('')}<th class="r">合計</th></tr>
+  ${pr.map(p => `<tr><td>${p.rank}</td><td>${esc(p.name)}${p.player ? ' ★' : ''}</td><td>${esc((team(p.team) || {}).name)}</td>${p.rp.map(x => `<td class="r num ${cls(x)}">${fmtP(x)}</td>`).join('')}<td class="r num ${cls(p.total)}"><b>${fmtP(p.total)}</b></td></tr>`).join('')}</table></div>`;
+}
+
+function opSetup() {
+  return `<div class="panel"><h2>名簿の読み込み（サクラナイツ側で事前に作る）</h2>
+  <p class="hint">スプレッドシートから次の列をコピーして貼り付けます（1行目は見出し）：<b>整理番号／名前／チーム／1回戦〜5回戦の卓番号</b>（業務管理シート「2027WIN参加者」のA〜H列をそのまま。整理番号が空の行は選手、チームが「見学（…）」の行は飛ばします）。旧形式の「名前／チーム／区分／1〜5回戦」も読めます。</p>
+  <textarea id="csv" placeholder="整理番号	名前	チーム	1回戦	2回戦	3回戦	4回戦	5回戦"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn primary" id="importCsv">名簿を読み込む</button>
+  <button class="btn primary" id="sheetRoster">名簿から読み込む</button>
+  <button class="btn" id="sample">試作用のサンプル名簿を入れる</button>
+  <button class="btn" id="sampleScores">サンプルの点数を全卓に入れる（試験用）</button></div>
+  <div id="importMsg"></div>
+  <p class="hint">名簿を読み込み直すと、入力済みの点数と倍率は消えます。</p>
+  <p class="hint">「名簿から読み込む」は、スプレッドシート「ウィンターフェス2027戦績」の「名簿」タブ（整理番号／名前／チーム。選手は整理番号の欄が「選手」）から、<b>名前とチームだけ</b>を整理番号で照合して入れ替えます。卓分けと入力済みの点数はそのままです（当日の欠席・交代用）。先に上の欄で卓番号つきの名簿を読み込んでおきます。ネットにつながっている必要があります。</p></div>
+  <div class="panel"><h2>設定</h2>
+  <div class="row">卓数 <input id="setTables" type="number" value="${S.settings.tables}" style="width:70px">
+  　制限時間 <input id="setMin" type="number" value="${S.settings.minutes}" style="width:70px">分
+  　<label><input type="checkbox" id="setPI" ${S.settings.playersInIndiv ? 'checked' : ''}> 個人順位に選手を含める</label>
+  <button class="btn" id="saveSet">設定を保存</button></div>
+  ${S.teams.length ? `<p class="hint" style="margin-top:12px">チーム名（投影画面に出る名前）</p><div class="row">${S.teams.map(t => `<input class="tname" data-team="${t.id}" value="${esc(t.name)}" style="border-left:8px solid ${t.color};padding:4px 8px">`).join('')}<button class="btn" id="saveTeams">チーム名を保存</button></div>` : ''}
+  </div>
+  <div class="panel"><h2>書き出し・バックアップ</h2>
+  <div class="row"><button class="btn primary" id="expSheet">スプレッドシート用にコピー</button><button class="btn" id="openSheet">スプレッドシートを開く</button><button class="btn" id="expCsv">成績をCSVで書き出す</button><button class="btn" id="expJson">バックアップを書き出す</button>
+  <label class="btn">バックアップから戻す<input type="file" id="impJson" accept=".json" hidden></label>
+  <button class="btn danger" id="wipe">すべて消す</button></div>
+  <p class="hint">「スプレッドシート用にコピー」を押してから「スプレッドシートを開く」で「ウィンターフェス2027戦績」を開き、<b>「貼り付け」タブのA1</b>を選んで貼り付け（Ctrl+V）てください（前の内容は上書きされます）。「個人順位」「チーム順位」タブに順位が自動で並びます。</p>
+  <div id="sheetMsg"></div>
+  <p class="hint">回戦が終わるごとに「バックアップを書き出す」と安心です（PCの不調に備える）。正本は各卓の成績用紙です。</p></div>
+  <div class="panel"><h2>QRコードで持ち帰る（大会後）</h2>
+  <div class="row"><button class="btn primary" id="qrShow">最終結果をQRコードで表示</button></div>
+  <p class="hint">素点と倍率だけを整理番号つきで入れます（名前は入りません）。表示されたQRコードを全部スマホで撮ってください。</p>
+  <h2 style="margin-top:18px">QRコードから読み込む（会社で）</h2>
+  <p class="hint">先に同じ名簿を読み込んでから使います。いまの点数と倍率は、QRコードの内容で置き換わります。</p>
+  <div class="row"><label class="btn">QRコードの写真を選ぶ（複数可）<input type="file" id="qrImg" accept="image/*" multiple hidden></label></div>
+  <p class="hint" style="margin-top:10px">写真から読めないときは、スマホのカメラでQRを読んで出てきた文字を、1つずつ改行して貼り付けてください。</p>
+  <textarea id="qrText" placeholder="WF27 1/3 ..."></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn" id="qrTextGo">貼り付けた文字を読み込む</button></div>
+  <div id="qrMsg"></div></div>`;
+}
+
+function bindOp() {
+  const $ = id => document.getElementById(id);
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; flash = null; render(); });
+  if (tab === 'input' && S.people.length) {
+    document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { curR = +b.dataset.r; curT = firstTodo(curR); flash = null; render(); focusFirst(); });
+    document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { curT = +b.dataset.t; flash = null; render(); focusFirst(); });
+    const inputs = [...document.querySelectorAll('.entry input.pts')];
+    inputs.forEach((el, i) => {
+      el.oninput = updateEntry;
+      el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (i < inputs.length - 1) inputs[i + 1].focus(); else if (!$('saveTable').disabled) $('saveTable').click(); } };
+    });
+    document.querySelectorAll('.entry select').forEach(el => el.onchange = updateEntry);
+    if ($('saveTable')) {
+      updateEntry();
+      $('saveTable').onclick = () => {
+        const e = updateEntry(); if (e.errs.length || !e.filled) return;
+        S.scores[skey(curR, curT)] = { rows: e.rows.map(x => ({ pid: x.pid, pts: x.pts })), at: Date.now() };
+        save();
+        const doneT = curT; const nx = firstTodo(curR);
+        flash = { type: 'ok', text: `${curR}回戦 ${doneT}卓を保存しました。` + (roundDone(curR) === S.settings.tables ? `${curR}回戦は全卓そろいました。` : '') };
+        curT = nx; render(); focusFirst();
+      };
+    }
+    if ($('delTable')) $('delTable').onclick = () => { if (confirm(`${curR}回戦 ${curT}卓の入力を取り消しますか？`)) { delete S.scores[skey(curR, curT)]; save(); flash = { type: 'ok', text: '取り消しました。' }; render(); } };
+  }
+  if (tab === 'mult') document.querySelectorAll('.multin').forEach(el => el.onchange = () => {
+    const v = el.value.trim().replace(/[０-９．]/g, c => c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    if (v === '') delete S.mult.all;
+    else if (isNaN(Number(v))) { alert('数字で入れてください'); return; }
+    else S.mult.all = Number(v);
+    save(); render();
+  });
+  if (tab === 'proj') {
+    $('openDisp').onclick = () => window.open(location.href.split(/[?#]/)[0] + '?view=display', 'wf_display', 'width=1280,height=720');
+    document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.display.view = b.dataset.view; S.display.page = 0; S.display.step = 0; save(); render(); });
+    if ($('rvNext')) { $('rvNext').onclick = revealNext; $('rvPrev').onclick = revealPrev; $('rvReset').onclick = () => { S.display.step = 0; save(); render(); }; }
+    $('tmRound').onchange = e => { S.timer.round = +e.target.value; save(); };
+    $('tmStart').onclick = () => {
+      if (S.timer.running) { S.timer.remainMs = timerRemain(); S.timer.running = false; S.timer.endAt = null; }
+      else { S.timer.endAt = Date.now() + S.timer.remainMs; S.timer.running = true; S.display.view = 'timer'; }
+      save(); render();
+    };
+    const adj = d => { if (S.timer.running) S.timer.endAt += d; else S.timer.remainMs = Math.max(0, S.timer.remainMs + d); save(); render(); };
+    $('tmMinus').onclick = () => adj(-60000); $('tmPlus').onclick = () => adj(60000);
+    $('tmReset').onclick = () => { S.timer = { ...S.timer, running: false, endAt: null, remainMs: S.settings.minutes * 60000 }; save(); render(); };
+  }
+  if (tab === 'setup') {
+    $('importCsv').onclick = () => importRoster($('csv').value);
+    $('sheetRoster').onclick = loadSheetRoster;
+    $('sample').onclick = () => { if (!S.people.length || confirm('いまの名簿と点数を消して、サンプル名簿を入れますか？')) { makeSample(); render(); } };
+    $('sampleScores').onclick = () => { if (confirm('全卓にでたらめな点数を入れます（試験用）。いまの点数は上書きされます。')) { fillSampleScores(); render(); } };
+    $('saveSet').onclick = () => { S.settings.tables = +$('setTables').value; S.settings.minutes = +$('setMin').value; S.settings.playersInIndiv = $('setPI').checked; if (!S.timer.running) S.timer.remainMs = S.settings.minutes * 60000; save(); render(); };
+    if ($('saveTeams')) $('saveTeams').onclick = () => { document.querySelectorAll('.tname').forEach(el => team(el.dataset.team).name = el.value.trim() || team(el.dataset.team).name); save(); render(); };
+    $('expCsv').onclick = exportCsv;
+    $('expSheet').onclick = copyForSheet;
+    $('openSheet').onclick = () => { const u = sheetUrl(); if (u) window.open(u, '_blank'); };
+    $('expJson').onclick = () => download(`wf2027_backup_${stamp()}.json`, JSON.stringify(S, null, 1), 'application/json');
+    $('impJson').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const s = JSON.parse(t); if (!s.people) throw 0; if (confirm('バックアップの内容で置き換えますか？')) { S = Object.assign(blankState(), s); save(); render(); } } catch (x) { alert('読み込めませんでした'); } }); };
+    $('qrShow').onclick = showQR;
+    $('qrImg').onchange = e => readQRImages([...e.target.files]);
+    $('qrTextGo').onclick = () => importQR($('qrText').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean));
+    $('wipe').onclick = () => { if (confirm('名簿・点数・倍率をすべて消します。よろしいですか？') && confirm('本当に消しますか？（元に戻せません）')) { S = blankState(); save(); render(); } };
+  }
+}
+function firstTodo(r) { for (let t = 1; t <= S.settings.tables; t++) if (!S.scores[skey(r, t)]) return t; return S.settings.tables; }
+function focusFirst() { const el = document.querySelector('.entry input.pts'); if (el) el.focus(); }
+
+/* ---------- 名簿 ---------- */
+function importRoster(text) {
+  const out = document.getElementById('importMsg');
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) { out.innerHTML = '<div class="msg err">名簿を貼ってください。</div>'; return; }
+  const sep = lines[0].includes('\t') ? '\t' : ',';
+  const split = l => l.split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+  // 1行目が見出しかどうか。見出しがない（データだけ貼った）ときは業務管理シートの並び（整理番号／名前／チーム／1〜5回戦）とみなす
+  const first = split(lines[0]);
+  const hasHead = first.some(h => ['整理番号', '名前', 'チーム', '区分', '1回戦'].includes(h));
+  const head = hasHead ? first : ['整理番号', '名前', 'チーム', '1回戦', '2回戦', '3回戦', '4回戦', '5回戦'];
+  const data = hasHead ? lines.slice(1) : lines, off = hasHead ? 2 : 1;   // エラー文の行番号用
+  // 見出しで列を探す。「整理番号」があれば業務管理シート「2027WIN参加者」の形（整理番号なし＝選手、チームが「見学（…）」の行は飛ばす）
+  const col = n => head.findIndex(h => h === n);
+  const hasNo = col('整理番号') >= 0;
+  const ci = { no: col('整理番号'), name: col('名前') >= 0 ? col('名前') : 0, team: col('チーム') >= 0 ? col('チーム') : 1, kind: col('区分'),
+    tb: Array.from({ length: ROUNDS }, (_, k) => col((k + 1) + '回戦') >= 0 ? col((k + 1) + '回戦') : 3 + k) };
+  const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+  const tnum = v => { v = (v || '').trim(); const i = CIRC.indexOf(v); return i >= 0 ? i + 1 : Number(v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); };
+  const teams = [], people = [], errs = [];
+  data.forEach((l, i) => {
+    const c = split(l);
+    const name = c[ci.name], tn = c[ci.team] || '';
+    if (!name) return;
+    if (tn.startsWith('見学')) return;
+    if (!tn) { errs.push(`${i + off}行目：チームが空です`); return; }
+    let t = teams.find(x => x.name === tn);
+    if (!t) { t = { id: 't' + (teams.length + 1), name: tn, color: TEAM_COLORS[teams.length % 4] }; teams.push(t); }
+    const no = hasNo ? (c[ci.no] || '').toUpperCase() : '';
+    const player = hasNo ? !no : c[ci.kind >= 0 ? ci.kind : 2] === '選手';
+    const tables = ci.tb.map(k => tnum(c[k]));
+    if (tables.some(x => !x)) errs.push(`${i + off}行目（${name}）：卓番号が足りません`);
+    if (people.some(p => p.name === name)) errs.push(`同じ名前が2人います：${name}（名前は必ず別にしてください）`);
+    if (no && !/^[A-Z0-9]+$/.test(no)) errs.push(`${i + off}行目：整理番号「${no}」は英数字にしてください`);
+    if (no && people.some(p => p.no === no)) errs.push(`同じ整理番号が2人います：${no}`);
+    people.push({ id: 'p' + (people.length + 1), no, name, team: t.id, player, tables });
+  });
+  const T = Math.max(0, ...people.flatMap(p => p.tables).filter(Boolean));
+  for (let r = 1; r <= ROUNDS; r++) for (let t = 1; t <= T; t++) {
+    const n = people.filter(p => p.tables[r - 1] === t).length;
+    if (n !== 4) errs.push(`${r}回戦 ${t}卓が${n}人です`);
+  }
+  if (teams.length !== 4) errs.push(`チームが${teams.length}つです（4つのはず）`);
+  teams.forEach(t => { if (people.filter(p => p.team === t.id && p.player).length > 1) errs.push(`${t.name}に選手が2人以上います`); });
+  if (errs.length) { out.innerHTML = `<div class="msg err">読み込めません。直してから貼り直してください。<br>${errs.slice(0, 15).map(esc).join('<br>')}</div>`; return; }
+  if (S.people.length && !confirm('いまの名簿・点数・倍率を消して読み込みますか？')) return;
+  Object.assign(S, { teams, people, scores: {}, mult: {} }); S.settings.tables = T; save();
+  flash = null; render();
+  document.getElementById('importMsg').innerHTML = `<div class="msg ok">${people.length}人（${teams.map(t => esc(t.name)).join('・')}）、${T}卓を読み込みました。${hasNo ? '' : '<br>整理番号の列がないため、QRコードでの書き出しには選手以外に仮の番号を使います。'}</div>`;
+}
+
+/* スプレッドシート「名簿」タブから名前・チームを入れ替える（当日の欠席・交代用）。卓分けと点数は変えない
+   シートは「リンクを知っている全員が閲覧可」以上で共有されている必要がある（gviz のCSV書き出しを読む） */
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(Boolean));
+}
+async function loadSheetRoster() {
+  const out = document.getElementById('importMsg');
+  const show = (cls, html) => out.innerHTML = `<div class="msg ${cls}">${html}</div>`;
+  if (!S.people.length) return show('err', '先に上の欄で、卓番号つきの名簿を読み込んでください（「名簿」タブには卓番号がないため）。');
+  const u = sheetUrl(); if (!u) return show('err', '戦績スプレッドシートのURLが入っていません。');
+  const id = u.match(/\/d\/([^/]+)/)[1];
+  let rows;
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('名簿')}&_=${Date.now()}`, { credentials: 'omit' });
+    const t = await r.text();
+    if (!r.ok || /^\s*</.test(t)) throw new Error('read');
+    rows = parseCsv(t);
+  } catch (e) { return show('err', 'スプレッドシートの「名簿」タブを読めませんでした。ネットにつながっているか、シートが「リンクを知っている全員」に共有されているかを確かめてください。'); }
+  if (rows.length && ['整理番号', '番号'].includes(rows[0][0])) rows.shift();   // 見出し行があれば飛ばす
+  const tByName = n => S.teams.find(t => t.name === n);
+  const changes = [], errs = [], seen = new Set();
+  rows.forEach((c, i) => {
+    const [no0, name, tn] = c; const no = (no0 || '').toUpperCase();
+    if (!no && !name) return;
+    if ((tn || '').startsWith('見学')) return;
+    const t = tByName(tn);
+    if (!name) { errs.push(`${i + 1}行目：名前が空です`); return; }
+    if (!t) { errs.push(`${i + 1}行目：チーム「${tn || ''}」がありません（${S.teams.map(x => x.name).join('・')}のどれか）`); return; }
+    const p = no === '選手' ? S.people.find(x => x.player && x.team === t.id) : S.people.find(x => !x.player && x.no === no);
+    if (!p) { errs.push(`${i + 1}行目：整理番号「${no0 || ''}」が、読み込んである名簿にいません`); return; }
+    if (seen.has(p.id)) { errs.push(`${i + 1}行目：「${no0}」が2回出てきます`); return; }
+    seen.add(p.id);
+    if (p.name !== name || p.team !== t.id) changes.push({ p, name, team: t.id });
+  });
+  // 入れ替えたあとに名前が重ならないか
+  const after = S.people.map(p => { const c = changes.find(x => x.p === p); return c ? c.name : p.name; });
+  const dup = after.filter((n, i) => after.indexOf(n) !== i);
+  if (dup.length) errs.push('同じ名前が2人になります：' + [...new Set(dup)].join('、'));
+  if (errs.length) return show('err', '読み込めません。「名簿」タブを直してから、もう一度押してください。<br>' + errs.slice(0, 15).map(esc).join('<br>'));
+  const missing = S.people.length - seen.size;
+  if (!changes.length) return show('ok', `「名簿」タブと同じでした（変更なし）。${missing ? `「名簿」タブにいない人が${missing}人います（元の名前のまま）。` : ''}`);
+  const list = changes.map(c => `${c.p.player ? '選手' : c.p.no}：${c.p.name}（${team(c.p.team).name}） → ${c.name}（${team(c.team).name}）`);
+  if (!confirm(`${changes.length}人の名前・チームを変えます。卓分けと点数はそのままです。\n\n${list.slice(0, 20).join('\n')}${list.length > 20 ? `\n…ほか${list.length - 20}人` : ''}`)) return;
+  changes.forEach(c => { c.p.name = c.name; c.p.team = c.team; });
+  save(); render();
+  document.getElementById('importMsg').innerHTML = `<div class="msg ok">「名簿」タブから${changes.length}人の名前・チームを変えました。<br>${list.map(esc).join('<br>')}${missing ? `<br>「名簿」タブにいない人が${missing}人います（元の名前のまま）。` : ''}</div>`;
+}
+
+/* 試作用：選手4人＋参加者56人。参加者はハンドルネームの代わりに番号 */
+function makeSample() {
+  const players = [['岡田紗佳', '岡田'], ['堀慎吾', '堀'], ['阿久津翔太', '阿久津'], ['尻無濱航', '尻無濱']];
+  const teams = players.map(([n, s], i) => ({ id: 't' + (i + 1), name: s + 'チーム', color: TEAM_COLORS[i] }));
+  const people = players.map(([n], i) => ({ id: 'p' + (i + 1), name: n, team: 't' + (i + 1), player: true, tables: [1, 2, 3, 4, 5].map(() => i + 1) }));
+  const parts = Array.from({ length: 56 }, (_, i) => ({ id: 'q' + (i + 1), name: '参加者' + String(i + 1).padStart(2, '0'), team: 't' + (i % 4 + 1), player: false, tables: [] }));
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let r = 0; r < ROUNDS; r++) {
+    // 選手卓（1〜4卓）の3席×4卓＝12席に、まだ選手と同卓していない人から順に入れる
+    const idx = Array.from({ length: 12 }, (_, k) => (r * 12 + k) % 56);
+    const withP = idx.map(i => parts[i]);
+    const rest = parts.filter(p => !withP.includes(p)).sort(() => rnd() - .5);
+    withP.forEach((p, k) => p.tables[r] = Math.floor(k / 3) + 1);
+    rest.forEach((p, k) => p.tables[r] = 5 + Math.floor(k / 4));
+  }
+  Object.assign(S, { teams, people: [...people, ...parts], scores: {}, mult: {} });
+  S.settings.tables = 15; save();
+}
+function fillSampleScores() {
+  for (let r = 1; r <= ROUNDS; r++) for (let t = 1; t <= S.settings.tables; t++) {
+    const ms = membersAt(r, t); if (ms.length !== 4) continue;
+    let v;
+    do { v = [0, 0, 0].map(() => Math.round((5000 + Math.random() * 45000) / 100) * 100); v.push(100000 - v[0] - v[1] - v[2]); } while (v[3] < -15000 || v[3] > 70000 || new Set(v).size < 4);
+    S.scores[skey(r, t)] = { rows: ms.map((p, i) => ({ pid: p.id, pts: v[i] })), at: Date.now() };
+  }
+  save();
+}
+
+/* ---------- 書き出し ---------- */
+function stamp() { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); }
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([type.includes('csv') ? '﻿' + text : text], { type })); a.download = name; a.click(); }
+/* スプレッドシートに貼れる形（タブ区切り）でコピーする。個人成績は名簿の並び（整理番号順）で、業務管理シートの行と並べやすくする */
+function sheetText() {
+  const { people, teams } = compute();
+  const cl = v => String(v ?? '').replace(/[\t\r\n]/g, ' ');
+  const row = a => a.map(cl).join('\t');
+  const pr = rankList(S.settings.playersInIndiv ? people : people.filter(p => !p.player), 'total');
+  const rankOf = {}; pr.forEach(p => rankOf[p.id] = p.rank);
+  const L = [];
+  L.push(row(['個人成績']));
+  L.push(row(['整理番号', '名前', 'チーム', '区分', '1回戦', '2回戦', '3回戦', '4回戦', '5回戦', '合計', '個人順位']));
+  people.forEach(p => L.push(row([p.no || '', p.name, team(p.team).name, p.player ? '選手' : '', ...p.rp.map(x => x == null ? '' : r1(x)), r1(p.total), rankOf[p.id] ?? ''])));
+  L.push('');
+  L.push(row(['チーム成績']));
+  L.push(row(['順位', 'チーム', '1回戦', '2回戦', '3回戦', '4回戦', '5回戦（素点P）', '倍率', '5回戦（倍率込み）', '合計']));
+  rankList(teams, 'total').forEach(t => L.push(row([t.rank, t.name, ...t.rs.map(r1), t.mult ?? '', r1(t.r5), r1(t.total)])));
+  L.push('');
+  L.push(row(['卓ごとの点数']));
+  L.push(row(['回戦', '卓', '整理番号', '名前', '素点', '着順', 'P']));
+  Object.keys(S.scores).sort((a, b) => { const [ra, ta] = a.split('-').map(Number), [rb, tb] = b.split('-').map(Number); return ra - rb || ta - tb; }).forEach(k => {
+    const [r, t] = k.split('-'); const res = rankTable(S.scores[k].rows);
+    [...S.scores[k].rows].sort((a, b) => b.pts - a.pts).forEach(x => { const p = person(x.pid); L.push(row([r, t, p.no || '', p.name, x.pts, res[x.pid].rank, r1(res[x.pid].p)])); });
+  });
+  return L.join('\n');
+}
+/* 公開版：戦績シートのURLは埋め込まない。初回に貼ってもらい、この端末のブラウザにだけ保存する */
+const SHEET_KEY = 'wf2027_sheet_url';
+function sheetUrl(ask) {
+  let u = localStorage.getItem(SHEET_KEY) || '';
+  if (!u || ask) {
+    const v = prompt('戦績スプレッドシートのURLを貼ってください（この端末にだけ保存します）', u);
+    if (v == null) return u || null;
+    if (!/docs\.google\.com\/spreadsheets\/d\/[^/]+/.test(v)) { alert('スプレッドシートのURLではないようです'); return null; }
+    u = v.trim(); localStorage.setItem(SHEET_KEY, u);
+  }
+  return u;
+}
+async function copyForSheet() {
+  const text = sheetText(), msg = document.getElementById('sheetMsg');
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {   // file:// などでクリップボードが使えないとき
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  const n = Object.keys(S.scores).length, need = ROUNDS * S.settings.tables;
+  msg.innerHTML = `<div class="msg ok">コピーしました（${S.people.length}人・${n}卓分）。「貼り付け」タブのA1に貼り付けてください。${n < need ? `<br>まだ ${need - n} 卓が未入力です。` : ''}</div>`;
+}
+function exportCsv() {
+  const { people, teams } = compute();
+  const q = s => `"${String(s).replace(/"/g, '""')}"`;
+  const pr = rankList(people, 'total');
+  let csv = '個人成績\n順位,名前,チーム,区分,1回戦,2回戦,3回戦,4回戦,5回戦,合計\n';
+  pr.forEach(p => csv += [p.rank, q(p.name), q(team(p.team).name), p.player ? '選手' : '', ...p.rp.map(x => x == null ? '' : r1(x)), r1(p.total)].join(',') + '\n');
+  csv += '\nチーム成績\n順位,チーム,1回戦,2回戦,3回戦,4回戦,5回戦（素点P）,倍率,5回戦（倍率込み）,合計\n';
+  rankList(teams, 'total').forEach(t => csv += [t.rank, q(t.name), ...t.rs.map(r1), t.mult ?? '', r1(t.r5), r1(t.total)].join(',') + '\n');
+  csv += '\n卓ごとの点数\n回戦,卓,名前,点数,着順,P\n';
+  Object.keys(S.scores).sort((a, b) => { const [ra, ta] = a.split('-').map(Number), [rb, tb] = b.split('-').map(Number); return ra - rb || ta - tb; }).forEach(k => {
+    const [r, t] = k.split('-'); const res = rankTable(S.scores[k].rows);
+    S.scores[k].rows.forEach(x => csv += [r, t, q(person(x.pid).name), x.pts, res[x.pid].rank, r1(res[x.pid].p)].join(',') + '\n');
+  });
+  download(`wf2027_成績_${stamp()}.csv`, csv, 'text/csv');
+}
+
+/* ---------- QRコード（大会後に結果を持ち帰る） ----------
+   中身は英大文字・数字・空白・/ - * . だけ（QRの英数字モードで小さくなる）
+   全体：人ごとに「整理番号 1回戦 2回戦 3回戦 4回戦 5回戦」（素点は100点単位、* は未入力）、選手は P1〜P4（チームの並び順）、
+         最後に「M 倍率」（全チーム一律。* は未定）。トークンは / で区切る
+   各QR：「WF27 何番目/全部 検算値/」＋本文の一部。検算値は全体のFNV-1a（36進数）で、全部そろったときに照合する */
+const QR_PER = 420;   // 1つのQRに入れる文字数の目安（写真で読みやすい大きさ）
+function qrCode(p) { return p.player ? 'P' + (S.teams.findIndex(t => t.id === p.team) + 1) : (p.no || ('X' + p.id.replace(/\D/g, ''))); }
+function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36).toUpperCase().padStart(7, '0'); }
+function qrPayload() {
+  const pts = {};   // pid -> [5]
+  for (const k in S.scores) { const r = +k.split('-')[0]; S.scores[k].rows.forEach(x => { (pts[x.pid] = pts[x.pid] || Array(ROUNDS).fill(null))[r - 1] = x.pts; }); }
+  const tok = S.people.map(p => [qrCode(p), ...(pts[p.id] || Array(ROUNDS).fill(null)).map(v => v == null ? '*' : String(v / 100))].join(' '));
+  tok.push(['M', (S.mult.all === undefined || S.mult.all === null || S.mult.all === '') ? '*' : String(S.mult.all)].join(' '));
+  return tok;
+}
+function qrParts() {
+  const tok = qrPayload(), body = tok.join('/'), chk = fnv(body);
+  const n = Math.max(1, Math.ceil(body.length / QR_PER)), parts = [];
+  let cur = [], len = 0, target = body.length / n;
+  tok.forEach(t => { if (cur.length && len + t.length > target && parts.length < n - 1) { parts.push(cur.join('/')); cur = []; len = 0; } cur.push(t); len += t.length + 1; });
+  parts.push(cur.join('/'));
+  return parts.map((b, i) => `WF27 ${i + 1}/${parts.length} ${chk}/${b}`);
+}
+function qrImg(text) { const q = qrcode(0, 'M'); q.addData(text, 'Alphanumeric'); q.make(); return q.createDataURL(8, 4); }
+function showQR() {
+  const total = Object.keys(S.scores).length, need = ROUNDS * S.settings.tables;
+  const parts = qrParts();
+  const m = document.createElement('div'); m.className = 'qrmodal';
+  m.innerHTML = `<div class="row"><h2>最終結果のQRコード（全${parts.length}つ）</h2><button class="btn" id="qrClose" style="margin-left:auto">閉じる</button></div>
+    <p class="hint">${total < need ? `<b style="color:var(--minus)">まだ ${need - total} 卓が未入力です。</b>` : '全卓入力済みです。'}すべてのQRコードを、1つずつ画面いっぱいに近づけてスマホで撮ってください（全部で${parts.length}枚）。</p>
+    <div class="qrgrid">${parts.map((t, i) => `<div class="qrbox"><b>${i + 1} / ${parts.length}</b><img src="${qrImg(t)}" alt=""><small>${t.length}文字・検算 ${t.split(' ')[2].split('/')[0]}</small></div>`).join('')}</div>`;
+  document.body.appendChild(m);
+  m.querySelector('#qrClose').onclick = () => m.remove();
+}
+async function readQRImages(files) {
+  const texts = [], bad = [];
+  for (const f of files) {
+    try {
+      const bmp = await createImageBitmap(f);
+      let found = null;
+      for (const w of [bmp.width, 1600, 1000]) {   // 大きい写真は縮めると読めることがある
+        const sc = Math.min(1, w / bmp.width), cv = document.createElement('canvas');
+        cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+        const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' });
+        if (r && r.data) { found = r.data; break; }
+      }
+      found ? texts.push(found) : bad.push(f.name);
+    } catch (e) { bad.push(f.name); }
+  }
+  importQR(texts, bad);
+}
+function importQR(texts, bad = []) {
+  const out = document.getElementById('qrMsg');
+  const show = (cls, html) => out.innerHTML = `<div class="msg ${cls}">${html}</div>`;
+  const pre = bad.length ? `読めなかった写真：${bad.map(esc).join('、')}<br>` : '';
+  if (!S.people.length) return show('err', '先に名簿を読み込んでください。');
+  const got = {}; let n = 0, chk = null;
+  for (const t of texts) {
+    const m = /^WF27 (\d+)\/(\d+) ([0-9A-Z]+)\/(.*)$/.exec(t.trim());
+    if (!m) return show('err', pre + 'ウィンターフェスのQRコードではない文字があります。');
+    if (chk && chk !== m[3]) return show('err', pre + '別の時に作ったQRコードがまざっています（検算値が違います）。同じ画面のQRコードだけを読み込んでください。');
+    chk = m[3]; n = +m[2]; got[+m[1]] = m[4];
+  }
+  const miss = Array.from({ length: n }, (_, i) => i + 1).filter(i => !got[i]);
+  if (!n || miss.length) return show('err', pre + (n ? `まだ読めていないQRコードがあります：${miss.map(i => i + '/' + n).join('、')}` : 'QRコードが読めませんでした。'));
+  const body = Array.from({ length: n }, (_, i) => got[i + 1]).join('/');
+  if (fnv(body) !== chk) return show('err', pre + '検算値が合いません。写真を撮り直すか、文字を貼り直してください。');
+  const byCode = {}; S.people.forEach(p => byCode[qrCode(p)] = p);
+  const scores = {}, mult = {}, errs = []; let seen = 0;
+  body.split('/').forEach(tk => {
+    const f = tk.split(' ');
+    if (f[0] === 'M') { if (f[1] && f[1] !== '*') mult.all = Number(f[1]); return; }
+    const p = byCode[f[0]]; if (!p) { errs.push(`名簿にない番号：${f[0]}`); return; }
+    seen++;
+    for (let r = 1; r <= ROUNDS; r++) { const v = f[r]; if (v === undefined || v === '*') continue;
+      const k = skey(r, p.tables[r - 1]); (scores[k] = scores[k] || { rows: [], at: Date.now() }).rows.push({ pid: p.id, pts: Math.round(Number(v) * 100) }); }
+  });
+  if (seen !== S.people.length) errs.push(`名簿は${S.people.length}人ですが、QRコードには${seen}人分あります`);
+  for (const k in scores) { const rs = scores[k].rows, [r, t] = k.split('-');
+    if (rs.length !== 4) errs.push(`${r}回戦 ${t}卓が${rs.length}人分です（名簿の卓分けが違う可能性）`);
+    else if (rs.reduce((a, x) => a + x.pts, 0) !== 100000) errs.push(`${r}回戦 ${t}卓の合計が100,000点になりません`); }
+  if (errs.length) return show('err', pre + '名簿と合いません。大会で使ったのと同じ名簿か確かめてください。<br>' + errs.slice(0, 10).map(esc).join('<br>'));
+  if (Object.keys(S.scores).length && !confirm('いまの点数と倍率を、QRコードの内容で置き換えますか？')) return;
+  S.scores = scores; S.mult = mult; save(); render();
+  document.getElementById('qrMsg').innerHTML = `<div class="msg ok">${pre}QRコード${n}つから読み込みました：${Object.keys(scores).length}卓分の点数、5回戦の倍率${mult.all != null ? '×' + mult.all : '（未定）'}。「順位（確認用）」タブで確かめてください。</div>`;
+}
+
+/* ---------- タイマー ---------- */
+function timerRemain() { return S.timer.running ? Math.max(0, S.timer.endAt - Date.now()) : S.timer.remainMs; }
+function fmtClock(ms) { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+setInterval(() => {
+  if (IS_DISPLAY && S.display.view === 'timer') {
+    const el = document.getElementById('dClock'); if (!el) return;
+    const ms = timerRemain(); el.textContent = fmtClock(ms);
+    el.classList.toggle('last', ms <= 5 * 60000);
+    document.getElementById('dNote').textContent = ms === 0 ? '時間です。この局で終了です' : (ms <= 5 * 60000 ? '残り5分を切りました' : '');
+  }
+  if (!IS_DISPLAY && tab === 'proj') { const el = document.getElementById('opClock'); if (el) el.textContent = fmtClock(timerRemain()); }
+}, 250);
+
+/* ---------- 投影画面 ---------- */
+const PER_PAGE = 20;
+function indivList() { const { people } = compute(); return rankList(people.filter(p => S.settings.playersInIndiv || !p.player), 'total'); }
+function indivPages() { return Math.max(1, Math.ceil(indivList().length / PER_PAGE)); }
+
+const IND_VISIBLE = 8;   // 個人順位の1画面の人数
+const IND_ONE = 5;       // 個人順位で1人ずつ出すのは上位何人から（2026-12-15 稲垣：上位5名）
+/* 下から発表：手順は「下の順位から1行ずつ出す」。カードを出す順位（チームは1位、個人は3位以内）のあとは「カードを閉じる」手順が入る */
+function revealList() { return S.display.view === 'team' ? rankList(compute().teams, 'total') : indivList(); }
+function revealSteps() {
+  const list = revealList(), cardMax = S.display.view === 'team' ? 1 : 3, steps = [];
+  // 個人順位は、上位IND_ONE人だけ1人ずつ。それより下は1画面（IND_VISIBLE人）ずつまとめて出す
+  const oneByOne = S.display.view === 'team' ? list.length : Math.min(list.length, IND_ONE);
+  let i = list.length - 1;
+  while (i >= oneByOne) { const is = []; for (let k = 0; k < IND_VISIBLE && i >= oneByOne; k++, i--) is.unshift(i); steps.push({ k: 'page', is }); }
+  for (; i >= 0; i--) { steps.push({ k: 'row', i }); if (list[i].rank <= cardMax) steps.push({ k: 'close', i }); }
+  return { list, steps, cardMax };
+}
+function revealStep() { const n = revealSteps().steps.length; return Math.min(Math.max(0, S.display.step || 0), n); }
+function revealNext() { const n = revealSteps().steps.length; S.display.step = revealStep() >= n ? 0 : revealStep() + 1; save(); render(); }
+function revealPrev() { S.display.step = Math.max(0, revealStep() - 1); save(); render(); }
+function revealLabel() { const st = revealStep(), n = revealSteps().steps.length; return st === 0 ? '発表スタート ▶' : st >= n ? '最初から' : '次へ ▶'; }
+function revealStatus() {
+  const { list, steps } = revealSteps(), st = revealStep();
+  if (st >= steps.length) return '全員発表しました';
+  const nx = steps[st];
+  const left = steps.slice(st).reduce((a, x) => a + (x.k === 'row' ? 1 : x.k === 'page' ? x.is.length : 0), 0);
+  if (nx.k === 'close') return 'カードを閉じる';
+  if (nx.k === 'page') return `次は ${list[nx.is[nx.is.length - 1]].rank}〜${list[nx.is[0]].rank}位をまとめて（残り ${left}人）`;
+  return `次は ${list[nx.i].rank}位（ここから1人ずつ・残り ${left}人）`;
+}
+let dispLast = { view: null, step: 0, top: 0 };
+function petals() {
+  for (let k = 0; k < 60; k++) {
+    const p = document.createElement('div'); p.className = 'petal';
+    p.style.left = Math.random() * 100 + 'vw'; p.style.setProperty('--dx', (Math.random() * 30 - 15) + 'vw'); p.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+    p.style.animationDuration = (3 + Math.random() * 3) + 's'; p.style.animationDelay = (Math.random() * 1.5) + 's';
+    if (Math.random() < .4) p.style.background = '#f4a9c4';
+    document.body.appendChild(p); setTimeout(() => p.remove(), 8000);
+  }
+}
+if (IS_DISPLAY) {
+  document.addEventListener('click', () => { if (S.display.view === 'team' || S.display.view === 'indiv') revealNext(); });
+  document.addEventListener('keydown', e => {
+    if (!(S.display.view === 'team' || S.display.view === 'indiv')) return;
+    if (['ArrowRight', ' ', 'Enter', 'PageDown'].includes(e.key)) { e.preventDefault(); revealNext(); }
+    if (['ArrowLeft', 'Backspace', 'PageUp'].includes(e.key)) { e.preventDefault(); revealPrev(); }
+  });
+}
+
+/* タイマーはスポンサーリーグと同じ timer.html（背景に動画）を埋め込む。
+   動画が最初からやり直しにならないよう、iframe は一度だけ作って表示・非表示を切り替える */
+function timerFrame() {
+  let f = document.getElementById('tmFrame');
+  if (!f) {
+    f = document.createElement('iframe');
+    f.id = 'tmFrame'; f.src = 'timer.html?embed=1'; f.allow = 'autoplay; fullscreen';
+    f.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:5;background:#14162e';
+    document.body.appendChild(f);
+  }
+  return f;
+}
+function renderDisplay() {
+  document.body.className = 'disp';
+  const v = S.display.view, last = lastRoundEntered();
+  const f = timerFrame();
+  f.style.visibility = v === 'timer' ? 'visible' : 'hidden';
+  document.getElementById('app').style.visibility = v === 'timer' ? 'hidden' : 'visible';
+  if (v === 'timer') return;
+  const head = (eyebrow, title) => `<header><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${title}</h1></div><img src="logo_yoko.png" alt=""></header>`;
+  const foot = `<div class="foot"><span>${esc(S.settings.eventName)}</span><span>${last ? `${last}回戦まで（${last}回戦 ${roundDone(last)}/${S.settings.tables}卓）` : ''}</span></div>`;
+  let body = '';
+  if (v === 'idle') body = `<div class="idle"><img src="logo_winterfes.png" alt="${esc(S.settings.eventName)}"><div class="s">2027.1.15 FRI　麻雀オクタゴン</div></div>`;   // 待機画面はウィンターフェスのロゴを大きく
+  else if (v === 'timer') body = head(`ROUND ${S.timer.round}`, `${S.timer.round}回戦`) + `<div class="tm"><div class="lbl">東南戦 ${S.settings.minutes}分</div><div class="clock num" id="dClock">${fmtClock(timerRemain())}</div><div class="note" id="dNote"></div></div>` + foot;
+  else if (v === 'team' || v === 'mid') {
+    const { teams } = compute();
+    const tr = rankList(teams, v === 'mid' ? 'base' : 'total');
+    const top = tr[0];
+    const key = v === 'mid' ? 'base' : 'total';
+    const rv = revealView(v === 'team');
+    const M = S.mult.all == null || S.mult.all === '' ? null : Number(S.mult.all);   // 5回戦の倍率（全チーム一律）
+    const banner = v === 'mid' ? `<div class="multbanner">${M == null ? '5回戦の倍率　<b>未定</b>' : `5回戦は全チーム　<b class="num">×${M}</b>`}</div>` : '';
+    body = head(v === 'mid' ? 'BEFORE FINAL ROUND' : 'TEAM RANKING', v === 'mid' ? '4回戦終了　チーム順位' : 'チーム順位') + banner +
+      `<div class="teamboard">${tr.map(t => {
+        const gap = top[key] - t[key];
+        let need = '';
+        if (v === 'mid') {
+          if (t.rank > 1 && M > 0) need = `逆転の目安：5回戦で 1位チームより <b>${fmtP(gap / M, false)}P</b> 多く取る`;
+        } else {
+          need = `${t.rs.map((x, i) => `${i + 1}回戦 ${i === 4 && t.mult != null && t.mult !== 1 ? `${fmtP(x)}×${t.mult}` : fmtP(x)}`).join('　')}`;
+        }
+        const st = v === 'team' ? rv.state(tr.indexOf(t)) : '';
+        return `<div class="tcard ${t.rank === 1 && st !== ' hidden' && !st.includes('hidden') ? 'first' : ''}${st}" style="border-left-color:${t.color}">
+          <div class="rank num">${t.rank}</div><div class="mask">？？？</div>
+          <div><div class="tname">${esc(t.name)}</div><div class="tsub">${v === 'mid' ? (t.rank > 1 ? `1位まで ${fmtP(gap, false)}P` : 'TOP') : ''}</div></div>
+          <div><div class="ttotal num ${cls(t[key])}">${fmtP(t[key])}</div><div class="tneed num">${need}</div></div></div>`;
+      }).join('')}</div>` + foot + rv.card(t => `<div class="cnm" style="color:${t.color}">${esc(t.name)}</div><div class="ctt num ${cls(t.total)}">${fmtP(t.total)}</div><div class="crd num">${t.rs.map((x, i) => `<div><span>${i + 1}回戦${i === 4 && t.mult != null && t.mult !== 1 ? `（×${t.mult}）` : ''}</span>${fmtP(i === 4 ? t.r5 : x)}</div>`).join('')}</div>`);
+  } else if (v === 'indiv') {
+    const rv = revealView(true), list = rv.list;
+    const row = (p, i) => `<div class="irow2${p.rank <= 3 ? ' r' + p.rank : ''}${rv.state(i)}" style="border-left:.8vh solid ${teamColor(p.team)};${rv.delay(i)}">
+      <div class="ir num">${p.rank}<small>位</small></div>
+      <div class="in"><span class="tl" style="color:${teamColor(p.team)}">${p.player ? '選手' : esc((team(p.team) || {}).name)}</span><span class="nm">${esc(p.name)}</span></div>
+      <div class="it num ${cls(p.total)}">${fmtP(p.total)}</div>${p.rp.map(x => `<div class="rd num ${cls(x)}">${fmtP(x)}</div>`).join('')}<div class="mask">？？？</div></div>`;
+    body = head('INDIVIDUAL RANKING', '個人順位') +
+      `<div class="icols"><div>順位</div><div>名前</div><div class="r">合計</div>${[1, 2, 3, 4, 5].map(r => `<div class="r">${r}回戦</div>`).join('')}</div>
+      <div class="ivp" id="ivp"><div class="itrack" id="itrack">${list.map(row).join('')}</div></div>` + foot +
+      rv.card(p => `<div class="ctl" style="color:${teamColor(p.team)}">${p.player ? '選手' : esc((team(p.team) || {}).name)}</div><div class="cnm">${esc(p.name)}</div><div class="ctt num ${cls(p.total)}">${fmtP(p.total)}</div><div class="crd num">${p.rp.map((x, i) => `<div><span>${i + 1}回戦</span>${fmtP(x)}</div>`).join('')}</div>`);
+  }
+  document.getElementById('app').innerHTML = `<div class="stage">${body}</div>`;
+  if (v === 'indiv') scrollIndiv();
+  dispLast = { ...dispLast, view: v, step: revealStep() };
+}
+/* 発表の状態：何行目まで出したか・いま出した行・次に出す行・カード */
+function revealView(on) {
+  const { list, steps, cardMax } = revealSteps(), st = on ? revealStep() : steps.length;
+  const shown = new Set(); for (let k = 0; k < st; k++) { if (steps[k].k === 'row') shown.add(steps[k].i); if (steps[k].k === 'page') steps[k].is.forEach(i => shown.add(i)); }
+  const cur = st > 0 ? steps[st - 1] : null, nx = steps[st];
+  const forward = dispLast.view === S.display.view && st > dispLast.step;
+  return {
+    list, shown, cur,
+    // まとめて出す画面は、下の人から順に少しずつ遅らせてめくる（下から出る演出）
+    delay: i => (forward && cur && cur.k === 'page' && cur.is.includes(i)) ? `animation-delay:${((cur.is.length - 1 - cur.is.indexOf(i)) * 0.18 + 0.5).toFixed(2)}s;` : '',
+    state: i => (shown.has(i) ? '' : ' hidden') + (on && st > 0 && nx && nx.k === 'row' && nx.i === i ? ' next' : '') + (forward && cur && ((cur.k === 'row' && cur.i === i) || (cur.k === 'page' && cur.is.includes(i))) ? ' just' : ''),
+    card: html => {
+      if (!(on && cur && cur.k === 'row' && list[cur.i].rank <= cardMax)) return '';
+      const p = list[cur.i], c = p.rank === 1 ? '#d4a017' : p.rank === 2 ? '#8e99ab' : '#b8733e';
+      if (forward && p.rank === 1) setTimeout(petals, 300);
+      return `<div class="spot"><div class="card" style="--c:${c}"><div class="place">第${p.rank}位</div>${html(p)}</div></div>`;
+    },
+  };
+}
+/* 個人順位：1画面に8人。直前に出した人を上から2段目に置き、その上に次の人（？？？）が見えるようにする */
+function scrollIndiv() {
+  const vp = document.getElementById('ivp'), tr = document.getElementById('itrack'); if (!vp || !tr) return;
+  const rowH = vp.clientHeight / IND_VISIBLE; document.documentElement.style.setProperty('--rowh', rowH + 'px');
+  const { list, shown, cur } = revealView(true), n = list.length;
+  const latest = shown.size ? Math.min(...shown) : n;
+  // まとめて出した画面はその8人をそのまま映す。1人ずつの所は、直前の人を上から2段目に置き、その上に次の？？？
+  const top = Math.max(0, Math.min(cur && cur.k === 'page' ? latest : latest - 1, n - IND_VISIBLE));
+  const from = dispLast.view === 'indiv' ? dispLast.top : top;
+  tr.style.transition = 'none'; tr.style.transform = `translateY(${-from * rowH}px)`;
+  void tr.offsetWidth;
+  tr.style.transition = 'transform .8s cubic-bezier(.3,.7,.2,1)'; tr.style.transform = `translateY(${-top * rowH}px)`;
+  dispLast.top = top;
+}
+window.addEventListener('resize', () => { if (IS_DISPLAY && S.display.view === 'indiv') render(); });
+
+render();
+</script>
+</body>
+</html>
