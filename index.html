@@ -51,14 +51,16 @@ main { padding: 20px; max-width: 1280px; margin: 0 auto; }
 .tables button.on { outline: 3px solid var(--sakura-deep); outline-offset: 1px; }
 .tables button.player::after { content: "★"; font-size: 10px; color: var(--sakura-deep); margin-left: 2px; }
 
-.entry { width: 100%; border-collapse: collapse; margin-top: 8px; }
-.entry th, .entry td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; }
+.entry { width: auto; border-collapse: collapse; margin-top: 8px; }   /* 列を中身の幅に詰める（2026-12-15） */
+.entry th, .entry td { border-bottom: 1px solid var(--line); padding: 8px 28px 8px 0; text-align: left; white-space: nowrap; }
+.entry th:last-child, .entry td:last-child { padding-right: 6px; }
 .entry th { font-size: 13px; color: var(--muted); font-weight: 700; }
 .entry td.name { font-size: 20px; font-weight: 700; }
 .entry input.pts { width: 150px; font-size: 26px; padding: 4px 8px; text-align: right; border: 2px solid var(--line); }
 .entry input.pts:focus { border-color: var(--sakura-deep); outline: none; }
 .entry select { font-size: 16px; padding: 4px; }
-.entry .res { font-size: 22px; font-weight: 700; text-align: right; }
+.entry .res, .entry .rk { font-size: 22px; font-weight: 700; text-align: left; }
+.entry .res { min-width: 5em; } .entry .rk { min-width: 5.5em; }
 .badge { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 700; color: #fff; margin-right: 6px; vertical-align: middle; }
 .star { color: var(--sakura-deep); font-size: 14px; margin-left: 6px; }
 .sumline { margin-top: 10px; font-size: 18px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
@@ -292,7 +294,7 @@ function opInput() {
     return `<tr data-pid="${p.id}">
       <td class="name">${p.player ? '<span class="lbl">選手</span>' : `<span class="lbl" style="border-color:${teamColor(p.team)};color:${teamColor(p.team)}">${esc((team(p.team) || {}).name)}</span>`}${esc(p.name)}${p.player ? '' : `<small class="no">${esc(p.no || '')}</small>`}</td>
       <td><input class="pts num" inputmode="numeric" value="${v ? v.pts : ''}" placeholder="例 32400"></td>
-      <td class="res num"></td></tr>`;
+      <td class="rk num"></td><td class="res num"></td></tr>`;
   }).join('');
   return `
   <div class="panel">
@@ -304,7 +306,7 @@ function opInput() {
   <div class="panel">
     <h2>2. ${curR}回戦　${curT}卓の点数を入れる ${sc ? '<span style="color:var(--ok);font-size:14px">（入力済み・直すときは上書き）</span>' : ''}</h2>
     ${ms.length !== 4 ? `<div class="msg err">この卓の名簿が${ms.length}人です（4人のはず）。名簿を確かめてください。</div>` : `
-    <table class="entry"><thead><tr><th>名前</th><th>終局時の点数</th><th style="text-align:right">着順・P</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="entry"><thead><tr><th>名前</th><th>終局時の点数</th><th>着順</th><th>P</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="sumline">合計 <b id="sum" class="num">0</b> / 100,000点 <span id="chk"></span></div>
     <div id="err"></div>
     <div class="row" style="margin-top:12px"><button class="btn primary" id="saveTable" style="font-size:18px;padding:10px 30px">保存して次の卓へ</button>
@@ -338,8 +340,8 @@ function updateEntry() {
   const res = ok ? rankTable(e.rows) : null;
   document.querySelectorAll('.entry tbody tr').forEach(tr => {
     const r = res && res[tr.dataset.pid];
-    const td = tr.querySelector('.res');
-    td.innerHTML = r ? `${r.rank}着${r.tie ? '（同点）' : ''}　<span class="${cls(r.p)}">${fmtP(r.p)}</span>` : '';
+    tr.querySelector('.rk').innerHTML = r ? `${r.rank}着${r.tie ? '<small style="font-size:13px">（同点）</small>' : ''}` : '';
+    tr.querySelector('.res').innerHTML = r ? `<span class="${cls(r.p)}">${fmtP(r.p)}</span>` : '';
   });
   document.getElementById('err').innerHTML = e.errs.map(x => `<div class="msg err">${esc(x)}</div>`).join('');
   document.getElementById('saveTable').disabled = !ok;
