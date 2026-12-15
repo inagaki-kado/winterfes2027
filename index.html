@@ -411,7 +411,7 @@ function opSetup() {
   return `<div class="panel"><h2>名簿の読み込み（サクラナイツ側で事前に作る）</h2>
   <p class="hint">スプレッドシートから次の列をコピーして貼り付けます（1行目は見出し）：<b>整理番号／名前／チーム／1回戦〜5回戦の卓番号</b>（業務管理シート「2027WIN参加者」のA〜H列をそのまま。整理番号が空の行は選手、チームが「見学（…）」の行は飛ばします）。旧形式の「名前／チーム／区分／1〜5回戦」も読めます。</p>
   <textarea id="csv" placeholder="整理番号	名前	チーム	1回戦	2回戦	3回戦	4回戦	5回戦"></textarea>
-  <div class="row" style="margin-top:8px"><button class="btn primary" id="importCsv">名簿を読み込む</button>
+  <div class="row" style="margin-top:8px"><button class="btn primary" id="importCsv">テキストを読み込む</button>
   <button class="btn primary" id="sheetRoster">名簿から読み込む</button>
   <button class="btn" id="sample">試作用のサンプル名簿を入れる</button>
   <button class="btn" id="sampleScores">サンプルの点数を全卓に入れる（試験用）</button></div>
@@ -609,7 +609,7 @@ async function loadSheetRoster() {
       const tsv = ['整理番号\t名前\tチーム\t1回戦\t2回戦\t3回戦\t4回戦\t5回戦'].concat(rows.map(c => [c[0] === '選手' ? '' : c[0], ...c.slice(1, 3 + ROUNDS)].map(x => (x || '').replace(/\t/g, ' ')).join('\t'))).join('\n');
       return importRoster(tsv, base);
     }
-  } else if (!S.people.length) return show('err', '「名簿」タブに卓分け（D〜H列）がありません。卓分けを書くか、上の欄で卓番号つきの名簿を読み込んでください。');
+  } else if (!S.people.length) return show('err', '「名簿」タブに卓分け（D〜H列）がありません。卓分けを書くか、上の欄に卓番号つきの名簿を貼って「テキストを読み込む」を押してください。');
   const tByName = n => S.teams.find(t => t.name === n);
   const changes = [], errs = [], seen = new Set();
   rows.forEach((c, i) => {
